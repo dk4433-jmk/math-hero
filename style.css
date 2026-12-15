@@ -26,7 +26,9 @@ button, .choice-btn, .key-btn {
 }
 
 #app {
-  --safari-bar-offset: 66px;
+  --safari-bar-offset: 64px;
+  --top-safe-extra: 6px;
+  --battle-stage-h: clamp(118px, 16.5dvh, 152px);
   position: relative;
   width: 100%;
   max-width: 430px;
@@ -43,10 +45,22 @@ button, .choice-btn, .key-btn {
   padding-bottom: calc(var(--safari-bar-offset) + env(safe-area-inset-bottom, 0px));
 }
 
-/* 데스크톱/맥북 사파리에서는 하단 툴바가 없으므로 여백 최소화 */
+/* 홈 화면 추가(standalone): 하단 사파리 바가 없으므로 여백 축소 + 상단 노치/상태바 여유 확보 */
+@media (display-mode: standalone) {
+  #app {
+    --safari-bar-offset: 18px;
+    --top-safe-extra: 38px;
+    border-radius: 0;
+    border: none;
+    max-height: none;
+  }
+}
+
+/* 데스크톱/맥북 사파리 */
 @media (hover: hover) and (pointer: fine) {
   #app {
     --safari-bar-offset: 24px;
+    --top-safe-extra: 6px;
   }
 }
 
@@ -90,7 +104,7 @@ button, .choice-btn, .key-btn {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 22px;
+  padding: calc(22px + env(safe-area-inset-top, 0px)) 22px 22px;
   gap: 14px;
 }
 
@@ -352,14 +366,14 @@ button, .choice-btn, .key-btn {
   cursor: pointer;
 }
 
-/* Top: Battle Stage (고정) */
+/* Top: Battle Stage (고정 높이 - standalone에서도 줄어들지 않음) */
 #top-area {
   width: 100%;
-  flex: 0 0 22.5%;
+  flex: 0 0 auto;
   flex-shrink: 0;
   background: #090d16;
   border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-  padding: calc(6px + env(safe-area-inset-top)) 8px 6px;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-safe-extra)) 8px 6px;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -371,13 +385,15 @@ button, .choice-btn, .key-btn {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+  position: relative;
+  z-index: 2;
 }
 
 #hero-gear {
   font-size: 11px;
   font-weight: 800;
   color: #fde047;
-  background: rgba(30, 41, 59, 0.9);
+  background: rgba(30, 41, 59, 0.95);
   border: 1px solid rgba(253, 224, 71, 0.35);
   border-radius: 8px;
   padding: 2px 8px;
@@ -405,7 +421,7 @@ button, .choice-btn, .key-btn {
   font-size: 12px;
   font-weight: 800;
   color: #fca5a5;
-  background: rgba(69, 10, 10, 0.72);
+  background: rgba(69, 10, 10, 0.85);
   border: 1px solid rgba(248, 113, 113, 0.4);
   border-radius: 8px;
   padding: 2px 8px;
@@ -414,9 +430,10 @@ button, .choice-btn, .key-btn {
 
 #battle-stage {
   position: relative;
-  flex: 1;
-  min-height: 0;
+  height: var(--battle-stage-h);
+  min-height: var(--battle-stage-h);
   width: 100%;
+  flex-shrink: 0;
   border-radius: 12px;
   border: 1px solid rgba(148, 163, 184, 0.24);
   background: #070b12;
@@ -663,14 +680,14 @@ button, .choice-btn, .key-btn {
   justify-content: space-around;
   align-items: center;
   gap: 12px;
-  flex: 0 1 clamp(44px, 7.6dvh, 69px);
-  min-height: 40px;
+  flex: 0 1 clamp(46px, 7.2dvh, 69px);
+  min-height: 42px;
 }
 
 .ctrl-btn {
   width: 126px;
   height: 100%;
-  min-height: 38px;
+  min-height: 40px;
   max-height: 69px;
   border-radius: 16px;
   background: linear-gradient(180deg, #5a2d0c 0%, #3b1c06 100%);
@@ -709,8 +726,8 @@ button, .choice-btn, .key-btn {
   display: flex;
   align-items: stretch;
   flex: 1 1 auto;
-  min-height: 128px;
-  max-height: 282px;
+  min-height: 132px;
+  max-height: 310px;
 }
 
 #keypad {
