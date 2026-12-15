@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <title>Math Hero - The Quest</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=2.0.4" />
 </head>
 <body>
   <div id="app">
@@ -20,50 +20,77 @@
     </div>
 
     <!-- 1. Home / Select Screen -->
-    <div id="start-screen" class="overlay hidden">
-      <h1 class="game-title">MATH HERO</h1>
-      <p class="game-subtitle">- THE QUEST -</p>
-
-      <div class="select-group modern-panel">
-        <p class="select-label">HERO</p>
-        <div class="btn-row" id="hero-select">
-          <button type="button" class="choice-btn active" data-hero="knight">
-            <span class="btn-icon">⚔️</span>
-            <span class="btn-sub">KNIGHT</span>
-          </button>
-          <button type="button" class="choice-btn" data-hero="princess">
-            <span class="btn-icon">👑</span>
-            <span class="btn-sub">PRINCESS</span>
-          </button>
-        </div>
+    <div id="start-screen" class="overlay home-overlay hidden">
+      <div class="dev-note modern-panel" aria-label="Developer note">
+        <p class="dev-note-title">DEV NOTE</p>
+        <ul class="dev-note-list">
+          <li>보스전 개발중.</li>
+          <li>타임 어택 개발중.</li>
+          <li>퀘스트 기능 개발중.</li>
+        </ul>
       </div>
 
-      <div class="select-group modern-panel">
-        <p class="select-label">MODE</p>
-        <div class="btn-grid" id="level-select">
-          <button type="button" class="choice-btn active" data-level="1">
-            <span class="btn-icon math-sym">+</span>
-            <span class="btn-sub">ADD</span>
-          </button>
-          <button type="button" class="choice-btn" data-level="2">
-            <span class="btn-icon math-sym">−</span>
-            <span class="btn-sub">SUB</span>
-          </button>
-          <button type="button" class="choice-btn" data-level="3">
-            <span class="btn-icon math-sym">×</span>
-            <span class="btn-sub">MUL</span>
-          </button>
-          <button type="button" class="choice-btn" data-level="4">
-            <span class="btn-icon math-sym">÷</span>
-            <span class="btn-sub">DIV</span>
-          </button>
+      <div class="home-main">
+        <div class="home-header">
+          <h1 class="game-title">MATH HERO</h1>
+          <p class="game-subtitle">- THE QUEST -</p>
         </div>
-      </div>
 
-      <button type="button" id="start-btn" class="primary-btn">
-        <span class="cta-icon">▶</span>
-        <span class="cta-sub">START</span>
-      </button>
+        <div class="select-group modern-panel">
+          <p class="select-label">HERO</p>
+          <div class="btn-row" id="hero-select">
+            <button type="button" class="choice-btn active" data-hero="knight">
+              <canvas class="hero-preview-canvas" data-hero-preview="knight" width="96" height="96"></canvas>
+              <span class="btn-sub">KNIGHT</span>
+            </button>
+            <button type="button" class="choice-btn" data-hero="princess">
+              <canvas class="hero-preview-canvas" data-hero-preview="princess" width="96" height="96"></canvas>
+              <span class="btn-sub">PRINCESS</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="select-group modern-panel">
+          <p class="select-label">MODE</p>
+          <div class="btn-grid" id="level-select">
+            <button type="button" class="choice-btn active" data-level="1">
+              <span class="btn-icon math-sym">+</span>
+              <span class="btn-sub">ADD</span>
+            </button>
+            <button type="button" class="choice-btn" data-level="2">
+              <span class="btn-icon math-sym">−</span>
+              <span class="btn-sub">SUB</span>
+            </button>
+            <button type="button" class="choice-btn" data-level="3">
+              <span class="btn-icon math-sym">×</span>
+              <span class="btn-sub">MUL</span>
+            </button>
+            <button type="button" class="choice-btn" data-level="4">
+              <span class="btn-icon math-sym">÷</span>
+              <span class="btn-sub">DIV</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="extra-menu-row">
+          <button type="button" id="records-btn" class="sub-action-btn">⏱ RECORDS</button>
+          <button type="button" id="quest-btn" class="sub-action-btn">📜 QUEST</button>
+        </div>
+
+        <button type="button" id="start-btn" class="primary-btn home-start-btn">
+          <span class="cta-icon">▶</span>
+          <span class="cta-sub">START</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 1.2. Placeholder Subpage (Records / Quest) -->
+    <div id="subpage-screen" class="overlay hidden">
+      <div class="subpage-card modern-panel">
+        <h2 id="subpage-title" class="subpage-title">RECORDS</h2>
+        <p class="wip-text">-제작중-</p>
+        <button type="button" id="subpage-back-btn" class="secondary-btn">← BACK</button>
+      </div>
     </div>
 
     <!-- 1.5. Quit Confirm Popup -->
@@ -108,7 +135,6 @@
         <div id="time-bar-wrap">
           <div id="time-bar"></div>
         </div>
-        <div id="monster-hp">×10</div>
       </div>
 
       <div id="battle-stage">
@@ -167,16 +193,22 @@
           <button type="button" class="key-btn">9</button>
           <button type="button" class="key-btn action-btn">⌫</button>
           <button type="button" class="key-btn">0</button>
-          <button type="button" class="key-btn submit-btn">✓</button>
+          <button type="button" class="key-btn submit-btn" aria-label="Attack and submit">
+            <svg class="attack-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19.5 2.5L21.5 4.5L12.2 13.8L15.4 17L13.3 19.1L10.1 15.9L5.6 20.4L3.2 18L7.7 13.5L4.5 10.3L6.6 8.2L9.8 11.4L19.5 2.5Z" />
+              <path d="M3 5.5L8.5 7.5M16.5 15.5L18.5 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <span class="attack-label">ATK</span>
+          </button>
         </div>
       </div>
 
-      <div id="game-footer-credit" aria-label="Game credit">CRAFTED BY J.M.K · v1.0.0</div>
+      <div id="game-footer-credit" aria-label="Game credit">CRAFTED BY J.M.K · v2.0.4</div>
     </section>
 
     <div id="pause-dim-backdrop" class="hidden"></div>
   </div>
 
-  <script src="game.js"></script>
+  <script src="game.js?v=2.0.4"></script>
 </body>
 </html>
