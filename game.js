@@ -180,8 +180,9 @@ async function loadOneMonsterSlot(idx, force = false) {
   const cfg = ASSET_PATHS.monsters[idx];
   const img = await loadImagePromise(cfg.src);
   if (!img) return;
-  loadedSheets.monsters[idx] = sliceGridFrames(img, cfg.cols, cfg.rows, cfg.count, { trim: true });
+  loadedSheets.monsters[idx] = sliceGridFrames(img, cfg.cols, cfg.rows, cfg.count, { trim: false });
 }
+
 
 async function preloadBattleAssets(force = false, priorityHero = "knight", priorityStage = 1) {
   if (assetLoadPromise && !force) return assetLoadPromise;
