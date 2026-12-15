@@ -26,11 +26,11 @@ const ASSET_PATHS = {
     { src: "./assets/princess/lv5.png", cols: 5, rows: 4, count: 20 },
   ],
   monsters: [
-    { src: "./assets/monsters/slime_sheet.png", cols: 5, rows: 1, count: 5, drawH: 48, yOffset: 3, footAdjust: 2, anchorMode: "ground", jitterY: 0 },
+    { src: "./assets/monsters/slime_sheet.png", cols: 5, rows: 1, count: 5, drawH: 34, yOffset: 3, footAdjust: 2, anchorMode: "ground", jitterY: 0 },
     { src: "./assets/monsters/goblin_sheet.png", cols: 2, rows: 3, count: 5, drawH: 38, yOffset: 1, footAdjust: 1, anchorMode: "ground", jitterY: 0 },
-    { src: "./assets/monsters/golem_sheet.png", cols: 3, rows: 2, count: 5, drawH: 84, yOffset: 1, footAdjust: 1, anchorMode: "ground", jitterY: 0 },
-    { src: "./assets/monsters/imp_sheet.png", cols: 5, rows: 1, count: 5, drawH: 160, yOffset: 0, footAdjust: 0, anchorMode: "waist", jitterY: 5 },
-    { src: "./assets/monsters/lich_sheet.png", cols: 3, rows: 2, count: 5, drawH: 87, yOffset: 4, footAdjust: 3, anchorMode: "ground", jitterY: 0 },
+    { src: "./assets/monsters/golem_sheet.png", cols: 3, rows: 2, count: 5, drawH: 56, yOffset: 1, footAdjust: 1, anchorMode: "ground", jitterY: 0 },
+    { src: "./assets/monsters/imp_sheet.png", cols: 5, rows: 1, count: 5, drawH: 44, yOffset: 0, footAdjust: 0, anchorMode: "waist", jitterY: 4 },
+    { src: "./assets/monsters/lich_sheet.png", cols: 3, rows: 2, count: 5, drawH: 58, yOffset: 3, footAdjust: 2, anchorMode: "ground", jitterY: 0 },
   ],
 };
 
@@ -249,8 +249,7 @@ function pickHeroFrame(role, tierIdx, motion, frame, tick) {
       return frames[map[Math.floor(tick / 6) % map.length] % frames.length];
     }
     if (motion === "timeout_pose") {
-      const map = [15, 14];
-      return frames[Math.min(frames.length - 1, map[Math.floor(tick / 14) % map.length])];
+      return frames[Math.min(frames.length - 1, 15)];
     }
     if (motion === "victory" || motion === "evolved_pose") return frames[Math.min(frames.length - 1, 16)];
     const idleMap = [0, 1, 2, 3, 4];
@@ -347,9 +346,11 @@ function drawHeroFromAsset(ctx, role, tierIdx, anchorX, groundY, targetH, motion
     drawPixelHeroFallback(ctx, role, tierIdx, anchorX, groundY, targetH, alpha);
     return false;
   }
-  const scale = targetH / sprite.height;
-  const dw = Math.round(sprite.width * scale);
-  const dh = Math.round(sprite.height * scale);
+  const safeH = Math.max(1, sprite.height);
+  const clampedTargetH = Math.min(targetH, PIXEL_H * 0.65);
+  const scale = clampedTargetH / safeH;
+  const dw = Math.max(1, Math.round(sprite.width * scale));
+  const dh = Math.max(1, Math.round(sprite.height * scale));
   const dx = Math.round(anchorX - dw * 0.5);
   const dy = Math.round(groundY - dh + Math.round(dh * 0.04));
   drawOutlinedSprite(ctx, sprite, dx, dy, dw, dh, shadeAmount, alpha, false);
@@ -359,12 +360,16 @@ function drawHeroFromAsset(ctx, role, tierIdx, anchorX, groundY, targetH, motion
 function drawMonsterFromAsset(ctx, stageIdx, anchorX, baselineY, _targetH, state, alpha = 1) {
   const frames = loadedSheets.monsters?.[stageIdx];
   if (!frames || frames.length === 0) return false;
-  const sprite = state.isHit ? frames[frames.length - 1] : frames[Math.floor(state.tick / 12) % Math.min(2, frames.length)];
+  const frameIdx = state.isHit ? frames.length - 1 : Math.floor(state.tick / 12) % Math.min(2, frames.length);
+  const sprite = frames[frameIdx];
+  if (!sprite) return false;
+
   const cfg = ASSET_PATHS.monsters[stageIdx] || { drawH: 40, yOffset: 0, anchorMode: "ground" };
-  const baseH = cfg.drawH * (state.sizeScale ?? 1);
+  const maxMonsterH = PIXEL_H * 0.68;
+  const baseH = Math.min(maxMonsterH, cfg.drawH * (state.sizeScale ?? 1));
   const scale = baseH / Math.max(1, sprite.height);
-  const dw = Math.round(sprite.width * scale);
-  const dh = Math.round(sprite.height * scale);
+  const dw = Math.max(1, Math.round(sprite.width * scale));
+  const dh = Math.max(1, Math.round(sprite.height * scale));
   const dx = Math.round(anchorX - dw * 0.5);
   const dy = cfg.anchorMode === "waist"
     ? Math.round(baselineY - dh * 0.5 + (cfg.yOffset ?? 0))
@@ -679,9 +684,9 @@ function renderResultFrame() {
   resultCtx.fillStyle = resultIsTimeout ? "#dc2626" : theme.grassTop;
   resultCtx.fillRect(0, 62, 140, GRASS_THICKNESS);
 
-  const bobY = Math.round(Math.sin(resultTick * 0.12) * 2.0);
+  const bobY = resultIsTimeout ? 0 : Math.round(Math.sin(resultTick * 0.12) * 2.0);
   const motion = resultIsTimeout ? "timeout_pose" : "evolved_pose";
-  const targetH = resultIsTimeout ? 63 : 52;
+  const targetH = resultIsTimeout ? 60 : 52;
   const groundY = (resultIsTimeout ? 68 : 69) + bobY;
 
   const sprite = pickHeroFrame(
@@ -695,9 +700,9 @@ function renderResultFrame() {
     drawPixelHeroFallback(resultCtx, resultHeroType, resultTierIdx, 70, groundY, targetH, 1);
     return;
   }
-  const scale = targetH / sprite.height;
-  const dw = Math.round(sprite.width * scale);
-  const dh = Math.round(sprite.height * scale);
+  const scale = targetH / Math.max(1, sprite.height);
+  const dw = Math.max(1, Math.round(sprite.width * scale));
+  const dh = Math.max(1, Math.round(sprite.height * scale));
   const dx = Math.round(70 - dw * 0.5);
   const dy = Math.round(groundY - dh + Math.round(dh * 0.04));
   drawOutlinedSprite(resultCtx, sprite, dx, dy, dw, dh, 0, 1, false, true);
