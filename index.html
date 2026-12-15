@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Math Hero - The Quest</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 0. Title Screen -->
+    <div id="title-screen" class="overlay title-overlay">
+      <div class="title-badge">PIXEL RPG</div>
+      <h1 class="game-title title-hero">MATH HERO</h1>
+      <p class="game-subtitle">- THE QUEST -</p>
+      <canvas id="title-canvas"></canvas>
+      <p class="tap-prompt">TAP TO START</p>
+    </div>
+
+    <!-- 1. Home / Select Screen -->
+    <div id="start-screen" class="overlay hidden">
+      <h1 class="game-title">MATH HERO</h1>
+      <p class="game-subtitle">- THE QUEST -</p>
+
+      <div class="select-group modern-panel">
+        <p class="select-label">HERO</p>
+        <div class="btn-row" id="hero-select">
+          <button type="button" class="choice-btn active" data-hero="knight">
+            <span class="btn-icon">⚔️</span>
+            <span class="btn-sub">KNIGHT</span>
+          </button>
+          <button type="button" class="choice-btn" data-hero="princess">
+            <span class="btn-icon">👑</span>
+            <span class="btn-sub">PRINCESS</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="select-group modern-panel">
+        <p class="select-label">MODE</p>
+        <div class="btn-grid" id="level-select">
+          <button type="button" class="choice-btn active" data-level="1">
+            <span class="btn-icon math-sym">+</span>
+            <span class="btn-sub">ADD</span>
+          </button>
+          <button type="button" class="choice-btn" data-level="2">
+            <span class="btn-icon math-sym">−</span>
+            <span class="btn-sub">SUB</span>
+          </button>
+          <button type="button" class="choice-btn" data-level="3">
+            <span class="btn-icon math-sym">×</span>
+            <span class="btn-sub">MUL</span>
+          </button>
+          <button type="button" class="choice-btn" data-level="4">
+            <span class="btn-icon math-sym">÷</span>
+            <span class="btn-sub">DIV</span>
+          </button>
+        </div>
+      </div>
+
+      <button type="button" id="start-btn" class="primary-btn">
+        <span class="cta-icon">▶</span>
+        <span class="cta-sub">START</span>
+      </button>
+    </div>
+
+    <!-- 1.5. Quit Confirm Popup -->
+    <div id="confirm-screen" class="overlay hidden">
+      <div class="confirm-card modern-panel">
+        <div class="popup-icon">⚠️</div>
+        <h2 class="confirm-title">QUIT?</h2>
+        <p class="confirm-desc">NO SAVE</p>
+        <div class="confirm-actions">
+          <button type="button" id="confirm-yes-btn" class="danger-btn">✕ YES</button>
+          <button type="button" id="confirm-no-btn" class="secondary-btn">▶ NO</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1.8. Full-Screen Tap to Advance Overlay -->
+    <div id="next-stage-overlay" class="hidden" role="button" tabindex="0" aria-label="Tap for next stage">
+      <div id="next-stage-prompt">TAP FOR NEXT STAGE</div>
+    </div>
+
+    <!-- 2. Result Popup -->
+    <div id="result-screen" class="overlay hidden">
+      <div class="result-card modern-panel">
+        <div id="result-icon" class="popup-icon">⏳</div>
+        <h2 id="result-title">CLEAR!</h2>
+        <p id="result-desc">LV UP</p>
+        <canvas id="result-canvas"></canvas>
+        <div id="result-actions" class="result-actions">
+          <button type="button" id="next-btn" class="primary-btn">
+            <span class="cta-icon">▶</span>
+            <span class="cta-sub">NEXT</span>
+          </button>
+          <button type="button" id="home-btn" class="secondary-btn hidden">⌂ HOME</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top: Battle Stage -->
+    <section id="top-area">
+      <div id="hud-strip">
+        <div id="hero-gear">Lv.1 WOOD</div>
+        <div id="time-bar-wrap">
+          <div id="time-bar"></div>
+        </div>
+        <div id="monster-hp">×10</div>
+      </div>
+
+      <div id="battle-stage">
+        <canvas id="battle-canvas"></canvas>
+        <div id="combo-badge"></div>
+        <div id="fx-text"></div>
+        <div id="stage-monster-badge">MON 10/10</div>
+        <div id="pause-overlay" class="hidden">PAUSE</div>
+      </div>
+    </section>
+
+    <!-- Bottom: Meta + Board + Controls + Keypad -->
+    <section id="bottom-area">
+      <div id="meta-strip">
+        <div id="progress-dots"></div>
+        <div id="stage-info">+ · STG 1/5 · Q 1/10</div>
+      </div>
+
+      <div id="question-board" class="modern-panel">
+        <div id="question-display">2 + 3 = <span id="answer-box">?</span></div>
+        <ol id="question-list"></ol>
+        <div id="question-pause-cover" class="hidden">
+          <span class="cover-tag">PIXEL RPG</span>
+          <span class="cover-title">MATH HERO</span>
+          <span class="cover-sub">- THE QUEST -</span>
+        </div>
+      </div>
+
+      <div id="battle-controls">
+        <button type="button" id="pause-btn" class="ctrl-btn">⏸</button>
+        <button type="button" id="quit-btn" class="ctrl-btn danger">✕</button>
+      </div>
+
+      <div id="keypad-row">
+        <div id="keypad">
+          <button type="button" class="key-btn">1</button>
+          <button type="button" class="key-btn">2</button>
+          <button type="button" class="key-btn">3</button>
+          <button type="button" class="key-btn">4</button>
+          <button type="button" class="key-btn">5</button>
+          <button type="button" class="key-btn">6</button>
+          <button type="button" class="key-btn">7</button>
+          <button type="button" class="key-btn">8</button>
+          <button type="button" class="key-btn">9</button>
+          <button type="button" class="key-btn action-btn">⌫</button>
+          <button type="button" class="key-btn">0</button>
+          <button type="button" class="key-btn submit-btn">✓</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="pause-dim-backdrop" class="hidden"></div>
+    <div id="game-footer-credit" aria-label="Game credit">CRAFTED BY J.M.K</div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
