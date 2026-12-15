@@ -26,11 +26,11 @@ button, .choice-btn, .key-btn {
 }
 
 #app {
-  --top-safe-pad: clamp(19px, 2dvh, 29px);
-  --battle-stage-h: clamp(130px, 18.5dvh, 185px);
-  --question-row-h: 22px;
-  --meta-list-gap: 12px;
-  --control-gap: 12px;
+  --top-safe-pad: clamp(14px, 1.8dvh, 22px);
+  --battle-stage-h: clamp(112px, 15.5dvh, 156px);
+  --question-row-h: 20px;
+  --meta-list-gap: 8px;
+  --control-gap: 8px;
   --credit-h: 24px;
   position: relative;
   width: 100%;
@@ -49,12 +49,11 @@ button, .choice-btn, .key-btn {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* 홈 화면 추가(standalone): 상단 블러/노치 회피 + 전투 영역 비율 유지 */
 @media (display-mode: standalone) {
   #app {
-    --top-safe-pad: clamp(109px, 13.8dvh, 141px);
-    --battle-stage-h: clamp(118px, 16.5dvh, 165px);
-    padding-top: max(env(safe-area-inset-top, 0px), 29px);
+    --top-safe-pad: clamp(92px, 12dvh, 128px);
+    --battle-stage-h: clamp(106px, 14.5dvh, 145px);
+    padding-top: max(env(safe-area-inset-top, 0px), 24px);
     border-radius: 0;
     border: none;
     max-width: 100vw;
@@ -62,11 +61,10 @@ button, .choice-btn, .key-btn {
   }
 }
 
-/* 데스크톱/태블릿 */
 @media (hover: hover) and (pointer: fine) {
   #app {
-    --top-safe-pad: 21px;
-    --battle-stage-h: 175px;
+    --top-safe-pad: 16px;
+    --battle-stage-h: 148px;
     max-width: 440px;
   }
 }
@@ -382,16 +380,15 @@ button, .choice-btn, .key-btn {
   cursor: pointer;
 }
 
-/* Top: 전투 영역 비율 확장 및 고정 */
-#top-area {
+/* Top 영역 (교체 후: 문제/HUD/컨트롤/축소된 키패드) */
+#bottom-area {
   width: 100%;
-  flex: 0 0 auto;
-  background: #090d16;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-  padding: var(--top-safe-pad) 8px 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--top-safe-pad) 10px 4px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   overflow: hidden;
 }
 
@@ -416,8 +413,9 @@ button, .choice-btn, .key-btn {
 }
 
 #time-bar-wrap {
-  flex: 1;
-  height: 10px;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 12px;
   background: rgba(15, 23, 42, 0.95);
   border: 1px solid rgba(148, 163, 184, 0.25);
   border-radius: 999px;
@@ -432,121 +430,12 @@ button, .choice-btn, .key-btn {
   transition: width 0.1s linear, background-color 0.2s;
 }
 
-#monster-hp {
-  font-size: 12px;
-  font-weight: 800;
-  color: #fca5a5;
-  background: rgba(69, 10, 10, 0.85);
-  border: 1px solid rgba(248, 113, 113, 0.4);
-  border-radius: 8px;
-  padding: 2px 8px;
-  white-space: nowrap;
-}
-
-#battle-stage {
-  position: relative;
-  height: var(--battle-stage-h);
-  min-height: var(--battle-stage-h);
-  width: 100%;
-  flex: 0 0 var(--battle-stage-h);
-  border-radius: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  background: #070b12;
-  overflow: hidden;
-}
-
-#battle-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-#combo-badge,
-#stage-monster-badge,
-#fx-text {
-  position: absolute;
-  top: 6px;
-  z-index: 6;
-  pointer-events: none;
-  border-radius: 999px;
-}
-
-#combo-badge {
-  left: 8px;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.8px;
-  color: #fde047;
-  background: rgba(15, 23, 42, 0.78);
-  border: 1px solid rgba(250, 204, 21, 0.55);
-  padding: 2px 8px;
-}
-
-#combo-badge:empty {
-  display: none;
-}
-
-#stage-monster-badge {
-  right: 8px;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.8px;
-  color: #facc15;
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(250, 204, 21, 0.55);
-  padding: 2px 10px;
-}
-
-#fx-text {
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 16px;
-  font-weight: 900;
-  letter-spacing: 1.5px;
-  padding: 2px 12px;
-  background: rgba(15, 23, 42, 0.86);
-  border: 1px solid rgba(253, 224, 71, 0.55);
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
-  white-space: nowrap;
-}
-
-#fx-text:empty {
-  display: none;
-}
-
-#pause-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 30;
-  pointer-events: none;
-  background: rgba(2, 6, 15, 0.72);
-  color: #fde047;
-  font-size: 32px;
-  font-weight: 900;
-  letter-spacing: 0.14em;
-}
-
-/* Bottom: 문제 리스트 고정 + 정지 버튼 중앙 배치 + 크레딧 12px 분리 */
-#bottom-area {
-  width: 100%;
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 4px 10px calc(var(--credit-h) + var(--control-gap));
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
 #meta-strip {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 0;
-  margin-bottom: var(--meta-list-gap);
+  gap: 2px;
+  margin-bottom: 2px;
   flex: 0 0 auto;
 }
 
@@ -573,40 +462,40 @@ button, .choice-btn, .key-btn {
 
 #stage-info {
   text-align: center;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 1px;
   color: #cbd5e1;
 }
 
-/* 문제 보드 & 리스트: 5행 × 2열 고정 */
+/* 문제 보드: 현재 문제 2배 확대 */
 #question-board {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 5px 7px 6px;
+  padding: 6px 8px;
   flex: 0 0 auto;
   overflow: visible;
 }
 
 #question-display {
   text-align: center;
-  font-size: clamp(22px, 3.1dvh, 28px);
+  font-size: clamp(38px, 6.2dvh, 56px);
   font-weight: 900;
-  line-height: 1.06;
-  padding: 2px 6px;
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.16);
+  line-height: 1.08;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.35);
   color: #f8fafc;
 }
 
 #answer-box {
   display: inline-block;
-  min-width: 64px;
-  padding: 0 8px;
-  border-bottom: 3px solid #38bdf8;
+  min-width: 96px;
+  padding: 0 12px;
+  border-bottom: 4px solid #38bdf8;
   color: #fde047;
 }
 
@@ -617,9 +506,7 @@ button, .choice-btn, .key-btn {
   grid-template-rows: repeat(5, var(--question-row-h));
   gap: 2px 5px;
   height: calc(var(--question-row-h) * 5 + 8px);
-  min-height: calc(var(--question-row-h) * 5 + 8px);
   flex: 0 0 auto;
-  overflow: visible;
 }
 
 .q-item {
@@ -627,10 +514,10 @@ button, .choice-btn, .key-btn {
   align-items: center;
   justify-content: center;
   height: var(--question-row-h);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
-  padding: 0 6px;
-  border-radius: 7px;
+  padding: 0 5px;
+  border-radius: 6px;
   border: 1px solid rgba(148, 163, 184, 0.14);
   color: #94a3b8;
   background: rgba(15, 23, 42, 0.55);
@@ -687,20 +574,19 @@ button, .choice-btn, .key-btn {
   font-weight: 700;
 }
 
-/* 정지 버튼 영역: 상하 12px 고정 여백 + 중앙 정렬 */
 #battle-controls {
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 12px;
-  flex: 0 0 clamp(36px, 4.8dvh, 46px);
+  flex: 0 0 clamp(30px, 3.8dvh, 38px);
   margin: var(--control-gap) 0;
 }
 
 .ctrl-btn {
   width: min(140px, 42vw);
   height: 100%;
-  border-radius: 14px;
+  border-radius: 12px;
   background: linear-gradient(180deg, #272b38 0%, #191c26 100%);
   border: 1.5px solid #3f465b;
   color: #e2e8f0;
@@ -710,15 +596,12 @@ button, .choice-btn, .key-btn {
   justify-content: center;
   appearance: none;
   -webkit-appearance: none;
-  transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease;
 }
 
 .ctrl-btn svg {
-  width: clamp(18px, 2.5dvh, 24px);
-  height: clamp(18px, 2.5dvh, 24px);
-  display: block;
+  width: 18px;
+  height: 18px;
   fill: currentColor;
-  flex-shrink: 0;
 }
 
 .ctrl-btn.paused {
@@ -731,20 +614,12 @@ button, .choice-btn, .key-btn {
   color: #fda4af;
 }
 
-.ctrl-btn:active,
-.ctrl-btn.is-pressed {
-  transform: scale(0.95);
-  background: linear-gradient(180deg, #4b556e 0%, #333a4f 100%);
-  border-color: #94a3b8;
-  color: #ffffff;
-}
-
-/* 키패드 영역: 늘어난 간격만큼 자동 축소 */
+/* 키패드 영역: 현재 문제 2배 확대에 맞춰 축소 */
 #keypad-row {
   display: flex;
   align-items: stretch;
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 0 1 clamp(120px, 19dvh, 175px);
+  min-height: 104px;
 }
 
 #keypad {
@@ -753,22 +628,20 @@ button, .choice-btn, .key-btn {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: repeat(4, minmax(0, 1fr));
-  gap: clamp(3px, 0.6dvh, 6px);
+  gap: 3px;
 }
 
 .key-btn {
   min-height: 0;
   height: 100%;
   font-family: inherit;
-  font-size: clamp(18px, 2.7dvh, 25px);
+  font-size: clamp(14px, 2dvh, 19px);
   font-weight: 800;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid rgba(148, 163, 184, 0.24);
   background: rgba(30, 41, 59, 0.92);
   color: #f8fafc;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-  transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -778,34 +651,113 @@ button, .choice-btn, .key-btn {
 
 .key-btn:active,
 .key-btn.is-pressed {
-  transform: scale(0.94);
+  transform: scale(0.95);
   background: #475569;
-  border-color: #94a3b8;
-  color: #ffffff;
 }
 
 .action-btn {
   background: rgba(51, 65, 85, 0.88);
-  font-size: clamp(17px, 2.5dvh, 22px);
-}
-
-.action-btn:active,
-.action-btn.is-pressed {
-  background: #64748b;
-  border-color: #cbd5e1;
 }
 
 .submit-btn {
   background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
   border-color: rgba(134, 239, 172, 0.55);
   color: #ffffff;
-  font-size: clamp(18px, 2.7dvh, 25px);
 }
 
-.submit-btn:active,
-.submit-btn.is-pressed {
-  background: linear-gradient(135deg, #15803d 0%, #14532d 100%);
-  border-color: #bbf7d0;
+/* Bottom 영역 (교체 후: 전투 스테이지) */
+#top-area {
+  width: 100%;
+  flex: 0 0 auto;
+  background: #090d16;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  padding: 6px 8px calc(var(--credit-h) + 6px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#battle-stage {
+  position: relative;
+  height: var(--battle-stage-h);
+  min-height: var(--battle-stage-h);
+  width: 100%;
+  flex: 0 0 var(--battle-stage-h);
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: #070b12;
+  overflow: hidden;
+}
+
+#battle-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#combo-badge,
+#stage-monster-badge,
+#fx-text {
+  position: absolute;
+  top: 6px;
+  z-index: 6;
+  pointer-events: none;
+  border-radius: 999px;
+}
+
+#combo-badge {
+  left: 8px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #fde047;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  padding: 2px 8px;
+}
+
+#combo-badge:empty {
+  display: none;
+}
+
+#stage-monster-badge {
+  right: 8px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #facc15;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  padding: 2px 10px;
+}
+
+#fx-text {
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  padding: 2px 12px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(253, 224, 71, 0.55);
+  white-space: nowrap;
+}
+
+#fx-text:empty {
+  display: none;
+}
+
+#pause-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+  pointer-events: none;
+  background: rgba(2, 6, 15, 0.72);
+  color: #fde047;
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
 }
 
 #pause-dim-backdrop {
@@ -815,7 +767,6 @@ button, .choice-btn, .key-btn {
   background: rgba(2, 6, 15, 0.72);
 }
 
-/* 크레딧 고정 트랙: 키패드와 12px 분리 */
 #game-footer-credit {
   position: fixed;
   left: 0;

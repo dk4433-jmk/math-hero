@@ -1,4 +1,4 @@
-// Math Hero - The Quest v1.0.0 (Clean production game.js)
+// Math Hero - The Quest v2.0.0 (Clean production game.js)
 
 const TOTAL_STAGES = 5;
 const STAGE_TIME_LIMIT = 60;
@@ -534,7 +534,6 @@ const battleStage = document.getElementById("battle-stage");
 const battleCanvas = document.getElementById("battle-canvas");
 const battleCtx = battleCanvas.getContext("2d");
 const heroGear = document.getElementById("hero-gear");
-const monsterHp = document.getElementById("monster-hp");
 const comboBadge = document.getElementById("combo-badge");
 const stageMonsterBadge = document.getElementById("stage-monster-badge");
 const fxText = document.getElementById("fx-text");
@@ -896,7 +895,6 @@ requestAnimationFrame(renderBattleLoop);
 const getAliveMonsterCount = () => monsterAlive.filter(Boolean).length;
 function updateMonsterCountUI() {
   const alive = getAliveMonsterCount();
-  monsterHp.textContent = `×${alive}`;
   stageMonsterBadge.textContent = `MON ${alive}/${MONSTERS_PER_STAGE}`;
 }
 function updateComboBadge() { comboBadge.textContent = comboCount >= 2 ? `${comboCount} COMBO` : ""; }
