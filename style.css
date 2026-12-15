@@ -27,8 +27,8 @@ button, .choice-btn, .key-btn {
 
 #app {
   --top-safe-pad: clamp(10px, 1.4dvh, 18px);
-  --bottom-safe-pad: clamp(18px, 2.4dvh, 26px);
-  --battle-stage-h: clamp(102px, 14.4dvh, 146px);
+  --credit-reserve: calc(22px + env(safe-area-inset-bottom, 0px));
+  --battle-stage-h: clamp(92px, 12.6dvh, 132px);
   position: relative;
   width: 100%;
   max-width: min(430px, 100vw);
@@ -46,12 +46,11 @@ button, .choice-btn, .key-btn {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* 홈 화면 추가(standalone): 상단 블러/노치 회피 + 하단 여백 최소화 */
+/* 홈 화면 추가(standalone) */
 @media (display-mode: standalone) {
   #app {
-    --top-safe-pad: clamp(60px, 8.2dvh, 80px);
-    --bottom-safe-pad: clamp(16px, 2.2dvh, 24px);
-    --battle-stage-h: clamp(96px, 13.4dvh, 136px);
+    --top-safe-pad: clamp(58px, 7.8dvh, 76px);
+    --battle-stage-h: clamp(86px, 11.6dvh, 122px);
     border-radius: 0;
     border: none;
     max-width: 100vw;
@@ -63,15 +62,15 @@ button, .choice-btn, .key-btn {
 @media (display-mode: browser) {
   #app {
     --top-safe-pad: clamp(8px, 1.2dvh, 16px);
-    --bottom-safe-pad: clamp(16px, 2.2dvh, 24px);
+    --battle-stage-h: clamp(88px, 12dvh, 126px);
   }
 }
 
-/* 데스크톱/태블릿 가로폭이 넓을 때 비율 균형 */
+/* 데스크톱/태블릿 */
 @media (hover: hover) and (pointer: fine) {
   #app {
     --top-safe-pad: 12px;
-    --bottom-safe-pad: 20px;
+    --battle-stage-h: 128px;
     max-width: 440px;
   }
 }
@@ -394,10 +393,10 @@ button, .choice-btn, .key-btn {
   flex-shrink: 0;
   background: #090d16;
   border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-  padding: var(--top-safe-pad) 8px 6px;
+  padding: var(--top-safe-pad) 8px 5px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   overflow: hidden;
 }
 
@@ -423,7 +422,7 @@ button, .choice-btn, .key-btn {
 
 #time-bar-wrap {
   flex: 1;
-  height: 11px;
+  height: 10px;
   background: rgba(15, 23, 42, 0.95);
   border: 1px solid rgba(148, 163, 184, 0.25);
   border-radius: 999px;
@@ -540,15 +539,15 @@ button, .choice-btn, .key-btn {
   letter-spacing: 0.14em;
 }
 
-/* Bottom: 문제 리스트는 항상 고정, 남는 높이만 키패드가 흡수 */
+/* Bottom: 문제 리스트 고정 + 크레딧 예약 공간 확보 */
 #bottom-area {
   width: 100%;
   flex: 1 1 auto;
   min-height: 0;
-  padding: 4px 10px var(--bottom-safe-pad);
+  padding: 4px 10px var(--credit-reserve);
   display: flex;
   flex-direction: column;
-  gap: clamp(4px, 0.7dvh, 7px);
+  gap: clamp(4px, 0.65dvh, 6px);
   overflow: hidden;
 }
 
@@ -556,7 +555,7 @@ button, .choice-btn, .key-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   padding: 0;
   flex-shrink: 0;
 }
@@ -569,7 +568,7 @@ button, .choice-btn, .key-btn {
 
 .dot {
   width: 20px;
-  height: 6px;
+  height: 5px;
   border-radius: 999px;
   background: rgba(148, 163, 184, 0.25);
 }
@@ -584,7 +583,7 @@ button, .choice-btn, .key-btn {
 
 #stage-info {
   text-align: center;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
   letter-spacing: 1px;
   color: #cbd5e1;
@@ -595,14 +594,15 @@ button, .choice-btn, .key-btn {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 6px 8px 7px;
+  padding: 5px 7px 6px;
   flex: 0 0 auto;
   flex-shrink: 0;
+  overflow: visible;
 }
 
 #question-display {
   text-align: center;
-  font-size: clamp(26px, 4dvh, 32px);
+  font-size: clamp(24px, 3.6dvh, 30px);
   font-weight: 900;
   line-height: 1.06;
   padding: 2px 6px;
@@ -620,13 +620,13 @@ button, .choice-btn, .key-btn {
   color: #fde047;
 }
 
-/* 5행 × 2열 고정: 절대 잘리지 않도록 높이/행높이 고정 */
+/* 5행 × 2열 고정 (절대 잘림 금지) */
 #question-list {
   list-style: none;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: repeat(5, 24px);
-  gap: 3px 5px;
+  grid-template-rows: repeat(5, 22px);
+  gap: 2px 5px;
   overflow: visible;
   flex: 0 0 auto;
   flex-shrink: 0;
@@ -636,11 +636,11 @@ button, .choice-btn, .key-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 24px;
-  font-size: 13px;
+  height: 22px;
+  font-size: 12.5px;
   font-weight: 700;
   padding: 0 6px;
-  border-radius: 8px;
+  border-radius: 7px;
   border: 1px solid rgba(148, 163, 184, 0.14);
   color: #94a3b8;
   background: rgba(15, 23, 42, 0.55);
@@ -703,13 +703,13 @@ button, .choice-btn, .key-btn {
   justify-content: space-around;
   align-items: center;
   gap: 12px;
-  flex: 0 0 clamp(42px, 6dvh, 58px);
+  flex: 0 0 clamp(38px, 5.2dvh, 52px);
 }
 
 .ctrl-btn {
   width: min(140px, 42vw);
   height: 100%;
-  border-radius: 16px;
+  border-radius: 15px;
   background: linear-gradient(180deg, #272b38 0%, #191c26 100%);
   border: 1.5px solid #3f465b;
   color: #e2e8f0;
@@ -723,8 +723,8 @@ button, .choice-btn, .key-btn {
 }
 
 .ctrl-btn svg {
-  width: clamp(20px, 3dvh, 28px);
-  height: clamp(20px, 3dvh, 28px);
+  width: clamp(19px, 2.8dvh, 26px);
+  height: clamp(19px, 2.8dvh, 26px);
   display: block;
   fill: currentColor;
   flex-shrink: 0;
@@ -748,12 +748,12 @@ button, .choice-btn, .key-btn {
   color: #ffffff;
 }
 
-/* 키패드 영역 */
+/* 키패드 영역: 크레딧 위쪽 남는 공간만 자동 분배 */
 #keypad-row {
   display: flex;
   align-items: stretch;
   flex: 1 1 auto;
-  min-height: 136px;
+  min-height: 124px;
 }
 
 #keypad {
@@ -762,16 +762,16 @@ button, .choice-btn, .key-btn {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: repeat(4, minmax(0, 1fr));
-  gap: clamp(4px, 0.8dvh, 8px);
+  gap: clamp(4px, 0.75dvh, 7px);
 }
 
 .key-btn {
   min-height: 0;
   height: 100%;
   font-family: inherit;
-  font-size: clamp(20px, 3.2dvh, 28px);
+  font-size: clamp(20px, 3dvh, 28px);
   font-weight: 800;
-  border-radius: 14px;
+  border-radius: 13px;
   border: 1px solid rgba(148, 163, 184, 0.24);
   background: rgba(30, 41, 59, 0.92);
   color: #f8fafc;
@@ -795,7 +795,7 @@ button, .choice-btn, .key-btn {
 
 .action-btn {
   background: rgba(51, 65, 85, 0.88);
-  font-size: clamp(18px, 2.9dvh, 25px);
+  font-size: clamp(18px, 2.7dvh, 24px);
 }
 
 .action-btn:active,
@@ -808,7 +808,7 @@ button, .choice-btn, .key-btn {
   background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
   border-color: rgba(134, 239, 172, 0.55);
   color: #ffffff;
-  font-size: clamp(20px, 3.2dvh, 28px);
+  font-size: clamp(20px, 3dvh, 28px);
 }
 
 .submit-btn:active,
@@ -828,7 +828,7 @@ button, .choice-btn, .key-btn {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(5px + env(safe-area-inset-bottom, 0px));
   text-align: center;
   color: rgba(148, 163, 184, 0.72);
   font-size: 9px;
