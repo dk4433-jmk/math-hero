@@ -26,8 +26,8 @@ button, .choice-btn, .key-btn {
 }
 
 #app {
-  --top-safe-pad: clamp(14px, 2dvh, 24px);
-  --battle-stage-h: clamp(104px, 14.8dvh, 148px);
+  --top-safe-pad: clamp(19px, 2dvh, 29px);
+  --battle-stage-h: clamp(130px, 18.5dvh, 185px);
   --question-row-h: 22px;
   --control-gap: 12px;
   --credit-h: 24px;
@@ -48,12 +48,12 @@ button, .choice-btn, .key-btn {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* 홈 화면 추가(standalone): 상단 블러/노치 회피를 위해 프레임을 충분히 하향 */
+/* 홈 화면 추가(standalone): 상단 5px 추가 하향 + 전투 영역 25% 확대 */
 @media (display-mode: standalone) {
   #app {
-    --top-safe-pad: clamp(104px, 13.8dvh, 136px);
-    --battle-stage-h: clamp(94px, 13.2dvh, 132px);
-    padding-top: max(env(safe-area-inset-top, 0px), 24px);
+    --top-safe-pad: clamp(109px, 13.8dvh, 141px);
+    --battle-stage-h: clamp(118px, 16.5dvh, 165px);
+    padding-top: max(env(safe-area-inset-top, 0px), 29px);
     border-radius: 0;
     border: none;
     max-width: 100vw;
@@ -64,16 +64,16 @@ button, .choice-btn, .key-btn {
 /* iPhone Safari 등 일반 브라우저 */
 @media (display-mode: browser) {
   #app {
-    --top-safe-pad: clamp(12px, 1.8dvh, 20px);
-    --battle-stage-h: clamp(100px, 14.2dvh, 142px);
+    --top-safe-pad: clamp(17px, 1.8dvh, 25px);
+    --battle-stage-h: clamp(125px, 17.8dvh, 178px);
   }
 }
 
 /* 데스크톱/태블릿 */
 @media (hover: hover) and (pointer: fine) {
   #app {
-    --top-safe-pad: 16px;
-    --battle-stage-h: 140px;
+    --top-safe-pad: 21px;
+    --battle-stage-h: 175px;
     max-width: 440px;
   }
 }
