@@ -101,7 +101,7 @@
       </div>
     </div>
 
-    <!-- Top: Battle Stage -->
+    <!-- Top: Battle Stage (Fixed) -->
     <section id="top-area">
       <div id="hud-strip">
         <div id="hero-gear">Lv.1 WOOD</div>
@@ -120,7 +120,7 @@
       </div>
     </section>
 
-    <!-- Bottom: Meta + Board + Controls + Keypad -->
+    <!-- Bottom: Meta + Board (Fixed) + Controls + Keypad (Auto-scaled) -->
     <section id="bottom-area">
       <div id="meta-strip">
         <div id="progress-dots"></div>
@@ -138,8 +138,20 @@
       </div>
 
       <div id="battle-controls">
-        <button type="button" id="pause-btn" class="ctrl-btn">⏸</button>
-        <button type="button" id="quit-btn" class="ctrl-btn danger">✕</button>
+        <button type="button" id="pause-btn" class="ctrl-btn" aria-label="Pause">
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="5" y="4" width="5" height="16" rx="1.5" />
+            <rect x="14" y="4" width="5" height="16" rx="1.5" />
+          </svg>
+          <svg class="icon-play hidden" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 4.5L19 12L7 19.5V4.5Z" />
+          </svg>
+        </button>
+        <button type="button" id="quit-btn" class="ctrl-btn danger" aria-label="Quit">
+          <svg class="icon-quit" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6.4 5L12 10.6L17.6 5L19 6.4L13.4 12L19 17.6L17.6 19L12 13.4L6.4 19L5 17.6L10.6 12L5 6.4L6.4 5Z" />
+          </svg>
+        </button>
       </div>
 
       <div id="keypad-row">

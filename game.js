@@ -410,6 +410,8 @@ const resultCtx = document.getElementById("result-canvas").getContext("2d");
 const nextBtn = document.getElementById("next-btn");
 const homeBtn = document.getElementById("home-btn");
 const pauseBtn = document.getElementById("pause-btn");
+const pauseIconEl = pauseBtn.querySelector(".icon-pause");
+const playIconEl = pauseBtn.querySelector(".icon-play");
 const quitBtn = document.getElementById("quit-btn");
 const timeBar = document.getElementById("time-bar");
 const battleStage = document.getElementById("battle-stage");
@@ -429,7 +431,9 @@ const questionCoverEl = document.getElementById("question-pause-cover");
 const pauseDimBackdrop = document.getElementById("pause-dim-backdrop");
 
 function setPauseVisualState(paused) {
-  pauseBtn.textContent = paused ? "▶" : "⏸";
+  if (pauseIconEl) pauseIconEl.classList.toggle("hidden", paused);
+  if (playIconEl) playIconEl.classList.toggle("hidden", !paused);
+  pauseBtn.setAttribute("aria-label", paused ? "Resume" : "Pause");
   pauseBtn.classList.toggle("paused", paused);
   pauseOverlay.classList.toggle("hidden", !paused);
   pauseDimBackdrop.classList.toggle("hidden", !paused);
