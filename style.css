@@ -113,7 +113,6 @@ button, .choice-btn, .key-btn {
   gap: 8px;
 }
 
-/* 홈 화면: DEV NOTE 상단 고정 + 본문 중앙 배치 + START 적당한 간격 */
 .home-overlay {
   justify-content: flex-start;
   padding-top: calc(10px + env(safe-area-inset-top, 0px));
@@ -175,7 +174,6 @@ button, .choice-btn, .key-btn {
   padding: 5px 12px;
 }
 
-/* 홈 화면 개발자 노트 */
 .dev-note {
   width: 100%;
   padding: 7px 11px;
@@ -298,7 +296,6 @@ button, .choice-btn, .key-btn {
   transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
 }
 
-/* 캐릭터 선택 버튼: 상하 여백만 최소화하고 이미지 크기 유지 */
 #hero-select .choice-btn {
   padding: 2px 6px 4px;
   gap: 0;
@@ -507,7 +504,6 @@ button, .choice-btn, .key-btn {
   cursor: pointer;
 }
 
-/* Top: 전투 영역 비율 확장 및 고정 */
 #top-area {
   width: 100%;
   flex: 0 0 auto;
@@ -644,7 +640,6 @@ button, .choice-btn, .key-btn {
   letter-spacing: 0.14em;
 }
 
-/* Bottom: 문제 리스트 고정 + 정지 버튼 중앙 배치 + 크레딧 분리 */
 #bottom-area {
   width: 100%;
   flex: 1 1 auto;
@@ -694,7 +689,6 @@ button, .choice-btn, .key-btn {
   color: #cbd5e1;
 }
 
-/* 문제 보드 & 리스트: 현재 문제 2배 확대 */
 #question-board {
   position: relative;
   display: flex;
@@ -802,7 +796,6 @@ button, .choice-btn, .key-btn {
   font-weight: 700;
 }
 
-/* 정지 버튼 영역 */
 #battle-controls {
   display: flex;
   justify-content: center;
@@ -854,7 +847,6 @@ button, .choice-btn, .key-btn {
   color: #ffffff;
 }
 
-/* 키패드 영역: 문제 2배 확대에 맞춰 자동 축소 */
 #keypad-row {
   display: flex;
   align-items: stretch;

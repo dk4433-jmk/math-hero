@@ -1,4 +1,4 @@
-// Math Hero - The Quest v1.0.0 (Clean production game.js)
+// Math Hero - The Quest v2.0.4 (Clean production game.js)
 
 const TOTAL_STAGES = 5;
 const STAGE_TIME_LIMIT = 60;
@@ -189,6 +189,8 @@ async function preloadBattleAssets(force = false, priorityHero = "knight", prior
   assetLoadPromise = (async () => {
     const stageIdx = Math.max(0, Math.min(ASSET_PATHS.monsters.length - 1, priorityStage - 1));
     await Promise.all([
+      loadOneHeroSlot("knight", 0, force),
+      loadOneHeroSlot("princess", 0, force),
       loadOneHeroSlot(priorityHero, stageIdx, force),
       loadOneMonsterSlot(stageIdx, force),
     ]);
@@ -514,6 +516,11 @@ const appEl = document.getElementById("app");
 const titleScreen = document.getElementById("title-screen");
 const titleCtx = document.getElementById("title-canvas").getContext("2d");
 const startScreen = document.getElementById("start-screen");
+const subpageScreen = document.getElementById("subpage-screen");
+const subpageTitle = document.getElementById("subpage-title");
+const recordsBtn = document.getElementById("records-btn");
+const questBtn = document.getElementById("quest-btn");
+const subpageBackBtn = document.getElementById("subpage-back-btn");
 const confirmScreen = document.getElementById("confirm-screen");
 const confirmYesBtn = document.getElementById("confirm-yes-btn");
 const confirmNoBtn = document.getElementById("confirm-no-btn");
@@ -534,7 +541,6 @@ const battleStage = document.getElementById("battle-stage");
 const battleCanvas = document.getElementById("battle-canvas");
 const battleCtx = battleCanvas.getContext("2d");
 const heroGear = document.getElementById("hero-gear");
-const monsterHp = document.getElementById("monster-hp");
 const comboBadge = document.getElementById("combo-badge");
 const stageMonsterBadge = document.getElementById("stage-monster-badge");
 const fxText = document.getElementById("fx-text");
@@ -545,6 +551,32 @@ const questionListEl = document.getElementById("question-list");
 const pauseOverlay = document.getElementById("pause-overlay");
 const questionCoverEl = document.getElementById("question-pause-cover");
 const pauseDimBackdrop = document.getElementById("pause-dim-backdrop");
+
+function renderHeroSelectionPreviews() {
+  const canvases = document.querySelectorAll(".hero-preview-canvas");
+  const size = 96;
+  canvases.forEach((cvs) => {
+    const role = cvs.dataset.heroPreview;
+    const ctx = cvs.getContext("2d");
+    ensureCanvasSize(cvs, size, size);
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, size, size);
+
+    const frames = loadedSheets[role]?.[0];
+    if (!frames || frames.length === 0) {
+      drawPixelHeroFallback(ctx, role, 0, size * 0.5, size - 6, 78, 1);
+      return;
+    }
+    const runPair = role === "princess" ? [5, 6] : [6, 7];
+    const sprite = frames[runPair[Math.floor(animTick / 12) % runPair.length] % frames.length];
+    const scale = Math.min((size - 10) / sprite.height, (size - 8) / sprite.width);
+    const dw = Math.round(sprite.width * scale);
+    const dh = Math.round(sprite.height * scale);
+    const dx = Math.round((size - dw) * 0.5);
+    const dy = Math.round(size - 5 - dh);
+    ctx.drawImage(sprite, dx, dy, dw, dh);
+  });
+}
 
 function setPauseVisualState(paused) {
   if (pauseIconEl) pauseIconEl.classList.toggle("hidden", paused);
@@ -672,29 +704,9 @@ function renderResultFrame() {
 
   const bobY = Math.round(Math.sin(animTick * 0.14) * 2.2);
   if (resultIsTimeout) {
-    drawHeroFromAsset(
-      resultCtx,
-      resultHeroType,
-      resultTierIdx,
-      70,
-      68 + bobY,
-      63,
-      "timeout_pose",
-      Math.floor(animTick / 16),
-      animTick
-    );
+    drawHeroFromAsset(resultCtx, resultHeroType, resultTierIdx, 70, 68 + bobY, 63, "timeout_pose", Math.floor(animTick / 16), animTick);
   } else {
-    drawHeroFromAsset(
-      resultCtx,
-      resultHeroType,
-      resultTierIdx,
-      70,
-      69 + bobY,
-      52,
-      "evolved_pose",
-      Math.floor(animTick / 14),
-      animTick
-    );
+    drawHeroFromAsset(resultCtx, resultHeroType, resultTierIdx, 70, 69 + bobY, 52, "evolved_pose", Math.floor(animTick / 14), animTick);
   }
 }
 
@@ -773,6 +785,7 @@ function updateLevelUpCutsceneFrame(now) {
 function renderBattleLoop(now = performance.now()) {
   const isCutscene = gameState === "levelup_cutscene" || gameState === "levelup_ready";
   animTick += isCutscene ? 0.65 : 1;
+  if (gameState === "start") renderHeroSelectionPreviews();
   if (gameState === "playing" && !isPaused) scrollX = (scrollX + 0.65) % 4000;
   if (gameState === "levelup_cutscene") updateLevelUpCutsceneFrame(now);
   if (monsterHitTimer > 0 && --monsterHitTimer === 0) monsterHitIndex = -1;
@@ -896,7 +909,6 @@ requestAnimationFrame(renderBattleLoop);
 const getAliveMonsterCount = () => monsterAlive.filter(Boolean).length;
 function updateMonsterCountUI() {
   const alive = getAliveMonsterCount();
-  monsterHp.textContent = `×${alive}`;
   stageMonsterBadge.textContent = `MON ${alive}/${MONSTERS_PER_STAGE}`;
 }
 function updateComboBadge() { comboBadge.textContent = comboCount >= 2 ? `${comboCount} COMBO` : ""; }
@@ -1042,15 +1054,52 @@ function goHome() {
   setPauseVisualState(false); updateComboBadge();
   heroX = HERO_BASE_X; heroYOffset = 0; activeMotion = null; motionFrame = 0;
   gameState = "start"; fxText.textContent = "";
-  nextStageOverlay.classList.add("hidden"); confirmScreen.classList.add("hidden"); resultScreen.classList.add("hidden"); titleScreen.classList.add("hidden");
+  nextStageOverlay.classList.add("hidden"); confirmScreen.classList.add("hidden"); resultScreen.classList.add("hidden"); titleScreen.classList.add("hidden"); subpageScreen.classList.add("hidden");
   startScreen.classList.remove("hidden");
+  renderHeroSelectionPreviews();
+}
+
+function openSubpage(title) {
+  subpageTitle.textContent = title;
+  startScreen.classList.add("hidden");
+  subpageScreen.classList.remove("hidden");
 }
 
 renderTitleShowcase();
-titleScreen.addEventListener("click", () => { if (gameState === "title") { gameState = "start"; titleScreen.classList.add("hidden"); startScreen.classList.remove("hidden"); preloadBattleAssets(false, selectedHero, currentStage); } });
-document.querySelectorAll("#hero-select .choice-btn").forEach((btn) => btn.addEventListener("click", () => { document.querySelectorAll("#hero-select .choice-btn").forEach((b) => b.classList.remove("active")); btn.classList.add("active"); selectedHero = btn.dataset.hero; preloadBattleAssets(false, selectedHero, currentStage); }));
-document.querySelectorAll("#level-select .choice-btn").forEach((btn) => btn.addEventListener("click", () => { document.querySelectorAll("#level-select .choice-btn").forEach((b) => b.classList.remove("active")); btn.classList.add("active"); selectedLevel = Number(btn.dataset.level); }));
-document.getElementById("start-btn").addEventListener("click", () => { currentStage = 1; comboCount = attackCycleIndex = 0; startScreen.classList.add("hidden"); resizeBattleCanvas(); preloadBattleAssets(false, selectedHero, currentStage); startStage(); });
+renderHeroSelectionPreviews();
+
+titleScreen.addEventListener("click", () => {
+  if (gameState === "title") {
+    gameState = "start";
+    titleScreen.classList.add("hidden");
+    startScreen.classList.remove("hidden");
+    preloadBattleAssets(false, selectedHero, currentStage).then(renderHeroSelectionPreviews);
+    renderHeroSelectionPreviews();
+  }
+});
+document.querySelectorAll("#hero-select .choice-btn").forEach((btn) => btn.addEventListener("click", () => {
+  document.querySelectorAll("#hero-select .choice-btn").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  selectedHero = btn.dataset.hero;
+  preloadBattleAssets(false, selectedHero, currentStage).then(renderHeroSelectionPreviews);
+}));
+document.querySelectorAll("#level-select .choice-btn").forEach((btn) => btn.addEventListener("click", () => {
+  document.querySelectorAll("#level-select .choice-btn").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  selectedLevel = Number(btn.dataset.level);
+}));
+recordsBtn.addEventListener("click", () => openSubpage("TIME ATTACK RECORDS"));
+questBtn.addEventListener("click", () => openSubpage("QUEST"));
+subpageBackBtn.addEventListener("click", () => {
+  subpageScreen.classList.add("hidden");
+  startScreen.classList.remove("hidden");
+  renderHeroSelectionPreviews();
+});
+document.getElementById("start-btn").addEventListener("click", () => {
+  currentStage = 1; comboCount = attackCycleIndex = 0;
+  startScreen.classList.add("hidden"); resizeBattleCanvas();
+  preloadBattleAssets(false, selectedHero, currentStage); startStage();
+});
 pauseBtn.addEventListener("click", () => { if (gameState !== "playing" || isAnimating) return; isPaused = !isPaused; setPauseVisualState(isPaused); });
 quitBtn.addEventListener("click", () => { if (gameState !== "playing" || isAnimating) return; wasPausedBeforeConfirm = isPaused; isPaused = true; confirmScreen.classList.remove("hidden"); });
 confirmYesBtn.addEventListener("click", () => { confirmScreen.classList.add("hidden"); wasPausedBeforeConfirm = false; goHome(); });
@@ -1148,14 +1197,14 @@ function showResult(type) {
 
 document.querySelectorAll(".key-btn").forEach((btn) => btn.addEventListener("click", () => {
   if (gameState !== "playing" || isPaused || isAnimating) return;
+  if (btn.classList.contains("submit-btn")) return checkAnswer();
   const label = btn.textContent.trim();
   if (label === "⌫") { userInput = userInput.slice(0, -1); updateScreen(); }
-  else if (label === "✓") checkAnswer();
   else if (userInput.length < 3) { userInput += label; updateScreen(); }
 }));
 
 function bindPressFeedback() {
-  const targets = document.querySelectorAll(".key-btn, .ctrl-btn, .choice-btn, .primary-btn");
+  const targets = document.querySelectorAll(".key-btn, .ctrl-btn, .choice-btn, .sub-action-btn, .primary-btn");
   targets.forEach((el) => {
     const pressOn = () => el.classList.add("is-pressed");
     const pressOff = () => el.classList.remove("is-pressed");
