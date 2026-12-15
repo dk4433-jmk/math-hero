@@ -52,11 +52,11 @@ const HERO_TIERS = {
 };
 
 const WORLD_THEMES = [
-  { sky: "#6b9ac4", cloud: "#e2e8f0", grassTop: "#5cb838", dirt: "#8c5c38", dirtDark: "#694225" },
-  { sky: "#1e293b", cloud: "#64748b", grassTop: "#3d7a5c", dirt: "#475569", dirtDark: "#273342" },
-  { sky: "#56a0b8", cloud: "#e0f2fe", grassTop: "#a5f3fc", dirt: "#3b6e8c", dirtDark: "#24475c" },
-  { sky: "#4d1212", cloud: "#991b1b", grassTop: "#b91c1c", dirt: "#5c2424", dirtDark: "#361212" },
-  { sky: "#211238", cloud: "#6b4c9a", grassTop: "#c084fc", dirt: "#4b3869", dirtDark: "#2d2042" },
+  { sky: "#6b9ac4", cloud: "#e2e8f0", cloudHi: "#ffffff", mtnFar: "#4f779d", mtnNear: "#3b5d7e", grassTop: "#5cb838", dirt: "#8c5c38", dirtDark: "#694225" },
+  { sky: "#1e293b", cloud: "#64748b", cloudHi: "#94a3b8", mtnFar: "#273549", mtnNear: "#1a2433", grassTop: "#3d7a5c", dirt: "#475569", dirtDark: "#273342" },
+  { sky: "#56a0b8", cloud: "#e0f2fe", cloudHi: "#ffffff", mtnFar: "#3e7d94", mtnNear: "#2c5f73", grassTop: "#a5f3fc", dirt: "#3b6e8c", dirtDark: "#24475c" },
+  { sky: "#4d1212", cloud: "#991b1b", cloudHi: "#dc2626", mtnFar: "#380d0d", mtnNear: "#260808", grassTop: "#b91c1c", dirt: "#5c2424", dirtDark: "#361212" },
+  { sky: "#211238", cloud: "#6b4c9a", cloudHi: "#a78bfa", mtnFar: "#331e54", mtnNear: "#24143d", grassTop: "#c084fc", dirt: "#4b3869", dirtDark: "#2d2042" },
 ];
 
 const MONSTER_PALETTES = [
@@ -73,6 +73,10 @@ const shadeCtx = shadeCanvas.getContext("2d");
 const outlineCanvas = document.createElement("canvas");
 const outlineCtx = outlineCanvas.getContext("2d");
 
+let assetLoadPromise = null;
+let assetRetryTimer = null;
+let assetRetryCount = 0;
+
 function ensureCanvasSize(canvas, w, h) {
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
@@ -81,6 +85,7 @@ function ensureCanvasSize(canvas, w, h) {
 function loadImagePromise(src) {
   return new Promise((resolve) => {
     const img = new Image();
+    img.decoding = "async";
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
     img.src = src;
@@ -152,24 +157,69 @@ function sliceGridFrames(img, cols, rows, maxFrames, { trim = true } = {}) {
   return frames;
 }
 
-async function preloadBattleAssets() {
-  const [knightImgs, princessImgs, mobImgs] = await Promise.all([
-    Promise.all(ASSET_PATHS.knight.map(loadImagePromise)),
-    Promise.all(ASSET_PATHS.princess.map((cfg) => loadImagePromise(cfg.src))),
-    Promise.all(ASSET_PATHS.monsters.map((cfg) => loadImagePromise(cfg.src))),
-  ]);
-
-  loadedSheets.knight = knightImgs.map((img) => (img ? sliceGridFrames(img, 4, 4, 16, { trim: true }) : []));
-  loadedSheets.princess = princessImgs.map((img, i) => {
-    const cfg = ASSET_PATHS.princess[i];
-    return img ? sliceGridFrames(img, cfg.cols, cfg.rows, cfg.count, { trim: false }) : [];
-  });
-  loadedSheets.monsters = mobImgs.map((img, i) => {
-    const cfg = ASSET_PATHS.monsters[i];
-    return img ? sliceGridFrames(img, cfg.cols, cfg.rows, cfg.count, { trim: true }) : [];
-  });
+function hasMissingAssets() {
+  const kMissing = ASSET_PATHS.knight.some((_, i) => !loadedSheets.knight[i]?.length);
+  const pMissing = ASSET_PATHS.princess.some((_, i) => !loadedSheets.princess[i]?.length);
+  const mMissing = ASSET_PATHS.monsters.some((_, i) => !loadedSheets.monsters[i]?.length);
+  return kMissing || pMissing || mMissing;
 }
-preloadBattleAssets();
+
+async function loadOneHeroSlot(role, idx, force = false) {
+  if (!force && loadedSheets[role][idx]?.length) return;
+  const spec = ASSET_PATHS[role][idx];
+  const src = typeof spec === "string" ? spec : spec.src;
+  const img = await loadImagePromise(src);
+  if (!img) return;
+  loadedSheets[role][idx] = role === "knight"
+    ? sliceGridFrames(img, 4, 4, 16, { trim: true })
+    : sliceGridFrames(img, spec.cols, spec.rows, spec.count, { trim: false });
+}
+
+async function loadOneMonsterSlot(idx, force = false) {
+  if (!force && loadedSheets.monsters[idx]?.length) return;
+  const cfg = ASSET_PATHS.monsters[idx];
+  const img = await loadImagePromise(cfg.src);
+  if (!img) return;
+  loadedSheets.monsters[idx] = sliceGridFrames(img, cfg.cols, cfg.rows, cfg.count, { trim: true });
+}
+
+async function preloadBattleAssets(force = false, priorityHero = "knight", priorityStage = 1) {
+  if (assetLoadPromise && !force) return assetLoadPromise;
+
+  assetLoadPromise = (async () => {
+    const stageIdx = Math.max(0, Math.min(ASSET_PATHS.monsters.length - 1, priorityStage - 1));
+    await Promise.all([
+      loadOneHeroSlot(priorityHero, stageIdx, force),
+      loadOneMonsterSlot(stageIdx, force),
+    ]);
+
+    const restTasks = [];
+    for (let i = 0; i < ASSET_PATHS.knight.length; i++) {
+      if (!(priorityHero === "knight" && i === stageIdx)) restTasks.push(() => loadOneHeroSlot("knight", i, force));
+      if (!(priorityHero === "princess" && i === stageIdx)) restTasks.push(() => loadOneHeroSlot("princess", i, force));
+    }
+    for (let i = 0; i < ASSET_PATHS.monsters.length; i++) {
+      if (i !== stageIdx) restTasks.push(() => loadOneMonsterSlot(i, force));
+    }
+    for (let i = 0; i < restTasks.length; i += 3) {
+      await Promise.all(restTasks.slice(i, i + 3).map((fn) => fn()));
+    }
+
+    if (hasMissingAssets() && assetRetryCount < 2 && !assetRetryTimer) {
+      assetRetryCount += 1;
+      assetRetryTimer = setTimeout(() => {
+        assetRetryTimer = null;
+        assetLoadPromise = null;
+        preloadBattleAssets(true, selectedHero, currentStage);
+      }, 2500);
+    }
+  })().finally(() => {
+    assetLoadPromise = null;
+  });
+
+  return assetLoadPromise;
+}
+preloadBattleAssets(false, "knight", 1);
 
 function getHeroFramesSafe(role, tierIdx) {
   const list = loadedSheets[role];
@@ -194,7 +244,10 @@ function pickHeroFrame(role, tierIdx, motion, frame, tick) {
       const map = [5, 6, 7, 8, 9];
       return frames[map[Math.floor(tick / 6) % map.length] % frames.length];
     }
-    if (motion === "timeout_pose") return frames[Math.min(frames.length - 1, 15)];
+    if (motion === "timeout_pose") {
+      const map = [15, 14];
+      return frames[Math.min(frames.length - 1, map[Math.floor(tick / 14) % map.length])];
+    }
     if (motion === "victory" || motion === "evolved_pose") return frames[Math.min(frames.length - 1, 16)];
     const idleMap = [0, 1, 2, 3, 4];
     return frames[idleMap[Math.floor(tick / 10) % idleMap.length] % frames.length];
@@ -213,7 +266,7 @@ function pickHeroFrame(role, tierIdx, motion, frame, tick) {
   if (motion === "victory" || motion === "evolved_pose") return frames[15 % frames.length];
   if (motion && maps[motion]) {
     const map = maps[motion];
-    const idx = motion === "run" || motion === "timeout_pose" ? Math.floor(tick / 7) : frame;
+    const idx = motion === "run" || motion === "timeout_pose" ? Math.floor(tick / 11) : frame;
     return frames[map[idx % map.length] % frames.length];
   }
   return frames[Math.floor(tick / 10) % 4];
@@ -261,9 +314,31 @@ function drawOutlinedSprite(ctx, sprite, dx, dy, dw, dh, shadeAmount, alpha, isH
   ctx.restore();
 }
 
+function drawPixelHeroFallback(ctx, role, tierIdx, anchorX, groundY, targetH, alpha = 1) {
+  const aura = HERO_TIERS[role]?.[tierIdx]?.aura || "#fde047";
+  const w = Math.round(targetH * 0.52);
+  const h = Math.round(targetH * 0.85);
+  const x = Math.round(anchorX - w * 0.5);
+  const y = Math.round(groundY - h);
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = aura;
+  ctx.fillRect(x + 2, y, w - 4, Math.round(h * 0.35));
+  ctx.fillStyle = role === "princess" ? "#f472b6" : "#60a5fa";
+  ctx.fillRect(x, y + Math.round(h * 0.35), w, Math.round(h * 0.45));
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(x + 2, y + Math.round(h * 0.8), Math.round(w * 0.32), Math.round(h * 0.2));
+  ctx.fillRect(x + w - Math.round(w * 0.32) - 2, y + Math.round(h * 0.8), Math.round(w * 0.32), Math.round(h * 0.2));
+  ctx.restore();
+}
+
 function drawHeroFromAsset(ctx, role, tierIdx, anchorX, groundY, targetH, motion, frame, tick, alpha = 1, shadeAmount = 0) {
   const sprite = pickHeroFrame(role, tierIdx, motion, frame, tick);
-  if (!sprite) return false;
+  if (!sprite) {
+    drawPixelHeroFallback(ctx, role, tierIdx, anchorX, groundY, targetH, alpha);
+    return false;
+  }
   const scale = targetH / sprite.height;
   const dw = Math.round(sprite.width * scale);
   const dh = Math.round(sprite.height * scale);
@@ -313,6 +388,46 @@ function drawPixelMonster(ctx, stageIdx, anchorX, groundY, scale, hitFlash, alph
   ctx.fillRect(px + Math.round(w * 0.22), py + Math.round(h * 0.36), ew, ew);
   ctx.fillRect(px + Math.round(w * 0.6), py + Math.round(h * 0.36), ew, ew);
   ctx.restore();
+}
+
+function drawPixelCloud(ctx, x, y, scale, color, hiColor) {
+  const s = Math.max(1, scale);
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x + 2 * s), Math.round(y + 4 * s), Math.round(24 * s), Math.round(6 * s));
+  ctx.fillRect(Math.round(x + 6 * s), Math.round(y + 1 * s), Math.round(10 * s), Math.round(5 * s));
+  ctx.fillRect(Math.round(x + 14 * s), Math.round(y + 2 * s), Math.round(8 * s), Math.round(4 * s));
+  ctx.fillStyle = hiColor;
+  ctx.fillRect(Math.round(x + 7 * s), Math.round(y + 2 * s), Math.round(7 * s), Math.round(2 * s));
+  ctx.fillRect(Math.round(x + 15 * s), Math.round(y + 3 * s), Math.round(5 * s), Math.round(2 * s));
+}
+
+function drawMountainLayer(ctx, width, baseY, scrollOffset, peakW, peakH, color, ridgeOffset = 0) {
+  const span = peakW;
+  const offset = ((scrollOffset % span) + span) % span;
+  ctx.fillStyle = color;
+  for (let startX = -span - offset; startX < width + span; startX += span) {
+    const midX = startX + span * 0.5;
+    const topY = baseY - peakH;
+    ctx.beginPath();
+    ctx.moveTo(startX, baseY);
+    ctx.lineTo(midX - span * 0.08, topY + peakH * 0.25);
+    ctx.lineTo(midX, topY);
+    ctx.lineTo(midX + span * 0.1, topY + peakH * 0.3);
+    ctx.lineTo(startX + span, baseY);
+    ctx.closePath();
+    ctx.fill();
+
+    if (ridgeOffset > 0) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+      ctx.beginPath();
+      ctx.moveTo(midX, topY);
+      ctx.lineTo(midX - span * 0.12, topY + peakH * 0.45);
+      ctx.lineTo(midX - span * 0.02, topY + peakH * 0.42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = color;
+    }
+  }
 }
 
 function drawPixelFireball(ctx, m, tick) {
@@ -389,6 +504,7 @@ let stageQuestions = [], monsterAlive = [], monsterLayout = [], monsterOverrideP
 let currentQuestionText = "", currentAnswer = 0, userInput = "", comboCount = 0, attackCycleIndex = 0;
 let timeLeft = STAGE_TIME_LIMIT, timerId = null, isAnimating = false, isPaused = false, wasPausedBeforeConfirm = false;
 let gameState = "title";
+let resultHeroType = "knight", resultTierIdx = 0, resultIsTimeout = false, resultAnimId = 0;
 let heroX = HERO_BASE_X, heroYOffset = 0, heroScale = 1, activeMotion = null, motionFrame = 0;
 let levelUpStartMs = 0, levelUpFlashAlpha = 0, levelUpBeamAlpha = 0, levelUpSparkTimer = 0, levelUpPendingAllClear = false;
 let monsterHitIndex = -1, monsterHitTimer = 0, scrollX = 0, animTick = 0, pixelW = 300;
@@ -537,20 +653,67 @@ function renderTitleShowcase() {
   });
 }
 
-function renderResultShowcase(heroType, tierIdx, isTimeout) {
-  const theme = WORLD_THEMES[tierIdx % WORLD_THEMES.length];
+function stopResultLoop() {
+  if (resultAnimId) {
+    cancelAnimationFrame(resultAnimId);
+    resultAnimId = 0;
+  }
+}
+
+function renderResultFrame() {
+  const theme = WORLD_THEMES[resultTierIdx % WORLD_THEMES.length];
   resultCtx.clearRect(0, 0, 140, 84);
-  resultCtx.fillStyle = isTimeout ? "#270c10" : theme.sky;
+  resultCtx.fillStyle = resultIsTimeout ? "#270c10" : theme.sky;
   resultCtx.fillRect(0, 0, 140, 84);
   resultCtx.fillStyle = theme.dirtDark;
   resultCtx.fillRect(0, 72, 140, 12);
-  resultCtx.fillStyle = isTimeout ? "#dc2626" : theme.grassTop;
+  resultCtx.fillStyle = resultIsTimeout ? "#dc2626" : theme.grassTop;
   resultCtx.fillRect(0, 62, 140, GRASS_THICKNESS);
-  if (isTimeout) {
-    drawHeroFromAsset(resultCtx, heroType, tierIdx, 70, 68 + Math.sin(animTick * 0.25) * 1.5, 63, "timeout_pose", 0, animTick);
-    return;
+
+  const bobY = Math.round(Math.sin(animTick * 0.14) * 2.2);
+  if (resultIsTimeout) {
+    drawHeroFromAsset(
+      resultCtx,
+      resultHeroType,
+      resultTierIdx,
+      70,
+      68 + bobY,
+      63,
+      "timeout_pose",
+      Math.floor(animTick / 16),
+      animTick
+    );
+  } else {
+    drawHeroFromAsset(
+      resultCtx,
+      resultHeroType,
+      resultTierIdx,
+      70,
+      69 + bobY,
+      52,
+      "evolved_pose",
+      Math.floor(animTick / 14),
+      animTick
+    );
   }
-  drawHeroFromAsset(resultCtx, heroType, tierIdx, 70, 69 + (Math.floor(animTick / 10) % 2 === 0 ? 0 : -2), 52, "evolved_pose", 0, animTick);
+}
+
+function startResultLoop(heroType, tierIdx, isTimeout) {
+  resultHeroType = heroType;
+  resultTierIdx = tierIdx;
+  resultIsTimeout = isTimeout;
+  stopResultLoop();
+
+  const tick = () => {
+    if (gameState !== "result") {
+      resultAnimId = 0;
+      return;
+    }
+    renderResultFrame();
+    resultAnimId = requestAnimationFrame(tick);
+  };
+  renderResultFrame();
+  resultAnimId = requestAnimationFrame(tick);
 }
 
 function updateLevelUpCutsceneFrame(now) {
@@ -610,7 +773,7 @@ function updateLevelUpCutsceneFrame(now) {
 function renderBattleLoop(now = performance.now()) {
   const isCutscene = gameState === "levelup_cutscene" || gameState === "levelup_ready";
   animTick += isCutscene ? 0.65 : 1;
-  if (gameState === "playing" && !isPaused) scrollX = (scrollX + 0.85) % 16;
+  if (gameState === "playing" && !isPaused) scrollX = (scrollX + 0.65) % 4000;
   if (gameState === "levelup_cutscene") updateLevelUpCutsceneFrame(now);
   if (monsterHitTimer > 0 && --monsterHitTimer === 0) monsterHitIndex = -1;
 
@@ -631,11 +794,18 @@ function renderBattleLoop(now = performance.now()) {
 
   battleCtx.fillStyle = theme.sky;
   battleCtx.fillRect(0, 0, pixelW, grassTopY);
-  battleCtx.fillStyle = theme.cloud;
-  for (let i = 0; i < 4; i++) {
-    const cx = Math.floor(((i * 84 - scrollX * 0.4) % (pixelW + 40) + (pixelW + 40)) % (pixelW + 40)) - 20;
-    battleCtx.fillRect(cx, 7 + (i % 2) * 8, 26, 5);
+
+  const cloudSpan = 96;
+  const cloudScroll = scrollX * 0.28;
+  const cloudOffset = ((cloudScroll % cloudSpan) + cloudSpan) % cloudSpan;
+  for (let cx = -cloudSpan - cloudOffset, idx = 0; cx < pixelW + cloudSpan; cx += cloudSpan, idx++) {
+    const cy = 6 + (idx % 2) * 9;
+    const sc = idx % 2 === 0 ? 1 : 0.82;
+    drawPixelCloud(battleCtx, cx, cy, sc, theme.cloud, theme.cloudHi);
   }
+
+  drawMountainLayer(battleCtx, pixelW, grassTopY, scrollX * 0.14, 110, 26, theme.mtnFar, 1);
+  drawMountainLayer(battleCtx, pixelW, grassTopY, scrollX * 0.24, 78, 17, theme.mtnNear, 0);
 
   const tileSize = 14;
   const offsetGround = Math.floor(scrollX % tileSize);
@@ -866,6 +1036,7 @@ function adjustTimePercent(deltaPercent) {
 
 function goHome() {
   clearInterval(timerId);
+  stopResultLoop();
   isPaused = wasPausedBeforeConfirm = isAnimating = false;
   monsterOverridePos = {}; magicProjectiles = []; comboCount = attackCycleIndex = 0;
   setPauseVisualState(false); updateComboBadge();
@@ -876,16 +1047,17 @@ function goHome() {
 }
 
 renderTitleShowcase();
-titleScreen.addEventListener("click", () => { if (gameState === "title") { gameState = "start"; titleScreen.classList.add("hidden"); startScreen.classList.remove("hidden"); } });
-document.querySelectorAll("#hero-select .choice-btn").forEach((btn) => btn.addEventListener("click", () => { document.querySelectorAll("#hero-select .choice-btn").forEach((b) => b.classList.remove("active")); btn.classList.add("active"); selectedHero = btn.dataset.hero; }));
+titleScreen.addEventListener("click", () => { if (gameState === "title") { gameState = "start"; titleScreen.classList.add("hidden"); startScreen.classList.remove("hidden"); preloadBattleAssets(false, selectedHero, currentStage); } });
+document.querySelectorAll("#hero-select .choice-btn").forEach((btn) => btn.addEventListener("click", () => { document.querySelectorAll("#hero-select .choice-btn").forEach((b) => b.classList.remove("active")); btn.classList.add("active"); selectedHero = btn.dataset.hero; preloadBattleAssets(false, selectedHero, currentStage); }));
 document.querySelectorAll("#level-select .choice-btn").forEach((btn) => btn.addEventListener("click", () => { document.querySelectorAll("#level-select .choice-btn").forEach((b) => b.classList.remove("active")); btn.classList.add("active"); selectedLevel = Number(btn.dataset.level); }));
-document.getElementById("start-btn").addEventListener("click", () => { currentStage = 1; comboCount = attackCycleIndex = 0; startScreen.classList.add("hidden"); resizeBattleCanvas(); startStage(); });
+document.getElementById("start-btn").addEventListener("click", () => { currentStage = 1; comboCount = attackCycleIndex = 0; startScreen.classList.add("hidden"); resizeBattleCanvas(); preloadBattleAssets(false, selectedHero, currentStage); startStage(); });
 pauseBtn.addEventListener("click", () => { if (gameState !== "playing" || isAnimating) return; isPaused = !isPaused; setPauseVisualState(isPaused); });
 quitBtn.addEventListener("click", () => { if (gameState !== "playing" || isAnimating) return; wasPausedBeforeConfirm = isPaused; isPaused = true; confirmScreen.classList.remove("hidden"); });
 confirmYesBtn.addEventListener("click", () => { confirmScreen.classList.add("hidden"); wasPausedBeforeConfirm = false; goHome(); });
 confirmNoBtn.addEventListener("click", () => { confirmScreen.classList.add("hidden"); isPaused = wasPausedBeforeConfirm; wasPausedBeforeConfirm = false; setPauseVisualState(isPaused); });
 
 function startStage() {
+  stopResultLoop();
   gameState = "playing"; questionIndex = 1; timeLeft = STAGE_TIME_LIMIT;
   isAnimating = isPaused = wasPausedBeforeConfirm = false; magicProjectiles = []; monsterOverridePos = {};
   setPauseVisualState(false); nextStageOverlay.classList.add("hidden");
@@ -897,6 +1069,7 @@ function startStage() {
   updateMonsterCountUI(); updateComboBadge(); updateTimeGaugeVisual();
   stageQuestions = buildStageQuestions(selectedLevel, currentStage);
   loadNewQuestion(); startTimer();
+  if (hasMissingAssets()) preloadBattleAssets(false, selectedHero, currentStage);
 }
 
 function startTimer() {
@@ -963,11 +1136,11 @@ function showResult(type) {
   if (type === "allClear") {
     const finalTier = HERO_TIERS[selectedHero][TOTAL_STAGES - 1];
     resultIcon.textContent = "🏆"; resultTitle.textContent = "ALL CLEAR!"; resultDesc.textContent = `${finalTier.title} MAX`;
-    renderResultShowcase(selectedHero, TOTAL_STAGES - 1, false);
+    startResultLoop(selectedHero, TOTAL_STAGES - 1, false);
     nextBtn.innerHTML = `<span class="cta-icon">⌂</span><span class="cta-sub">HOME</span>`; homeBtn.classList.add("hidden"); nextBtn.onclick = () => goHome();
   } else {
     resultIcon.textContent = ""; resultTitle.textContent = "TIME UP!"; resultDesc.textContent = `STG ${currentStage} · ×${getAliveMonsterCount()}`;
-    renderResultShowcase(selectedHero, currentStage - 1, true);
+    startResultLoop(selectedHero, currentStage - 1, true);
     nextBtn.innerHTML = `<span class="cta-icon">↻</span><span class="cta-sub">RETRY</span>`; homeBtn.classList.remove("hidden");
     nextBtn.onclick = () => { resultScreen.classList.add("hidden"); startStage(); }; homeBtn.onclick = () => goHome();
   }
@@ -980,3 +1153,16 @@ document.querySelectorAll(".key-btn").forEach((btn) => btn.addEventListener("cli
   else if (label === "✓") checkAnswer();
   else if (userInput.length < 3) { userInput += label; updateScreen(); }
 }));
+
+function bindPressFeedback() {
+  const targets = document.querySelectorAll(".key-btn, .ctrl-btn, .choice-btn, .primary-btn");
+  targets.forEach((el) => {
+    const pressOn = () => el.classList.add("is-pressed");
+    const pressOff = () => el.classList.remove("is-pressed");
+    el.addEventListener("pointerdown", pressOn, { passive: true });
+    el.addEventListener("pointerup", pressOff, { passive: true });
+    el.addEventListener("pointercancel", pressOff, { passive: true });
+    el.addEventListener("pointerleave", pressOff, { passive: true });
+  });
+}
+bindPressFeedback();
