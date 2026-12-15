@@ -1,4 +1,4 @@
-// Math Hero - The Quest (Clean production game.js)
+// Math Hero - The Quest v1.0.0 (Clean production game.js)
 
 const TOTAL_STAGES = 5;
 const STAGE_TIME_LIMIT = 60;
@@ -26,11 +26,11 @@ const ASSET_PATHS = {
     { src: "./assets/princess/lv5.png", cols: 5, rows: 4, count: 20 },
   ],
   monsters: [
-    { src: "./assets/monsters/slime_sheet.png", cols: 5, rows: 1, count: 5, drawH: 34, yOffset: 3, footAdjust: 2, anchorMode: "ground", jitterY: 0 },
+    { src: "./assets/monsters/slime_sheet.png", cols: 5, rows: 1, count: 5, drawH: 48, yOffset: 3, footAdjust: 2, anchorMode: "ground", jitterY: 0 },
     { src: "./assets/monsters/goblin_sheet.png", cols: 2, rows: 3, count: 5, drawH: 38, yOffset: 1, footAdjust: 1, anchorMode: "ground", jitterY: 0 },
-    { src: "./assets/monsters/golem_sheet.png", cols: 3, rows: 2, count: 5, drawH: 56, yOffset: 1, footAdjust: 1, anchorMode: "ground", jitterY: 0 },
-    { src: "./assets/monsters/imp_sheet.png", cols: 5, rows: 1, count: 5, drawH: 44, yOffset: 0, footAdjust: 0, anchorMode: "waist", jitterY: 4 },
-    { src: "./assets/monsters/lich_sheet.png", cols: 3, rows: 2, count: 5, drawH: 58, yOffset: 3, footAdjust: 2, anchorMode: "ground", jitterY: 0 },
+    { src: "./assets/monsters/golem_sheet.png", cols: 3, rows: 2, count: 5, drawH: 84, yOffset: 1, footAdjust: 1, anchorMode: "ground", jitterY: 0 },
+    { src: "./assets/monsters/imp_sheet.png", cols: 5, rows: 1, count: 5, drawH: 160, yOffset: 0, footAdjust: 0, anchorMode: "waist", jitterY: 5 },
+    { src: "./assets/monsters/lich_sheet.png", cols: 3, rows: 2, count: 5, drawH: 87, yOffset: 4, footAdjust: 3, anchorMode: "ground", jitterY: 0 },
   ],
 };
 
@@ -72,10 +72,6 @@ const shadeCanvas = document.createElement("canvas");
 const shadeCtx = shadeCanvas.getContext("2d");
 const outlineCanvas = document.createElement("canvas");
 const outlineCtx = outlineCanvas.getContext("2d");
-const resultShadeCanvas = document.createElement("canvas");
-const resultShadeCtx = resultShadeCanvas.getContext("2d");
-const resultOutlineCanvas = document.createElement("canvas");
-const resultOutlineCtx = resultOutlineCanvas.getContext("2d");
 
 let assetLoadPromise = null;
 let assetRetryTimer = null;
@@ -249,7 +245,8 @@ function pickHeroFrame(role, tierIdx, motion, frame, tick) {
       return frames[map[Math.floor(tick / 6) % map.length] % frames.length];
     }
     if (motion === "timeout_pose") {
-      return frames[Math.min(frames.length - 1, 15)];
+      const map = [15, 14];
+      return frames[Math.min(frames.length - 1, map[Math.floor(tick / 14) % map.length])];
     }
     if (motion === "victory" || motion === "evolved_pose") return frames[Math.min(frames.length - 1, 16)];
     const idleMap = [0, 1, 2, 3, 4];
@@ -275,44 +272,40 @@ function pickHeroFrame(role, tierIdx, motion, frame, tick) {
   return frames[Math.floor(tick / 10) % 4];
 }
 
-function drawOutlinedSprite(ctx, sprite, dx, dy, dw, dh, shadeAmount, alpha, isHit, useResultBuffer = false) {
+function drawOutlinedSprite(ctx, sprite, dx, dy, dw, dh, shadeAmount, alpha, isHit) {
   const w = Math.max(1, dw);
   const h = Math.max(1, dh);
-  const sCanvas = useResultBuffer ? resultShadeCanvas : shadeCanvas;
-  const sCtx = useResultBuffer ? resultShadeCtx : shadeCtx;
-  const oCanvas = useResultBuffer ? resultOutlineCanvas : outlineCanvas;
-  const oCtx = useResultBuffer ? resultOutlineCtx : outlineCtx;
 
-  ensureCanvasSize(sCanvas, w, h);
-  sCtx.clearRect(0, 0, w, h);
-  sCtx.imageSmoothingEnabled = false;
-  sCtx.drawImage(sprite, 0, 0, w, h);
+  ensureCanvasSize(shadeCanvas, w, h);
+  shadeCtx.clearRect(0, 0, w, h);
+  shadeCtx.imageSmoothingEnabled = false;
+  shadeCtx.drawImage(sprite, 0, 0, w, h);
 
   const clampedShade = Math.max(0, Math.min(0.65, shadeAmount));
   if (clampedShade > 0) {
-    sCtx.globalCompositeOperation = "source-atop";
-    sCtx.fillStyle = `rgba(8, 12, 24, ${clampedShade})`;
-    sCtx.fillRect(0, 0, w, h);
-    sCtx.globalCompositeOperation = "source-over";
+    shadeCtx.globalCompositeOperation = "source-atop";
+    shadeCtx.fillStyle = `rgba(8, 12, 24, ${clampedShade})`;
+    shadeCtx.fillRect(0, 0, w, h);
+    shadeCtx.globalCompositeOperation = "source-over";
   }
 
-  ensureCanvasSize(oCanvas, w + 2, h + 2);
-  oCtx.clearRect(0, 0, w + 2, h + 2);
-  oCtx.imageSmoothingEnabled = false;
+  ensureCanvasSize(outlineCanvas, w + 2, h + 2);
+  outlineCtx.clearRect(0, 0, w + 2, h + 2);
+  outlineCtx.imageSmoothingEnabled = false;
   for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    oCtx.drawImage(sCanvas, 1 + ox, 1 + oy, w, h);
+    outlineCtx.drawImage(shadeCanvas, 1 + ox, 1 + oy, w, h);
   }
-  oCtx.globalCompositeOperation = "source-in";
-  oCtx.fillStyle = isHit ? `rgba(255, 250, 210, ${OUTLINE_ALPHA})` : `rgba(8, 10, 18, ${OUTLINE_ALPHA})`;
-  oCtx.fillRect(0, 0, w + 2, h + 2);
-  oCtx.globalCompositeOperation = "destination-out";
-  oCtx.drawImage(sCanvas, 1, 1, w, h);
-  oCtx.globalCompositeOperation = "source-over";
+  outlineCtx.globalCompositeOperation = "source-in";
+  outlineCtx.fillStyle = isHit ? `rgba(255, 250, 210, ${OUTLINE_ALPHA})` : `rgba(8, 10, 18, ${OUTLINE_ALPHA})`;
+  outlineCtx.fillRect(0, 0, w + 2, h + 2);
+  outlineCtx.globalCompositeOperation = "destination-out";
+  outlineCtx.drawImage(shadeCanvas, 1, 1, w, h);
+  outlineCtx.globalCompositeOperation = "source-over";
 
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.drawImage(oCanvas, dx - 1, dy - 1);
-  ctx.drawImage(sCanvas, dx, dy);
+  ctx.drawImage(outlineCanvas, dx - 1, dy - 1);
+  ctx.drawImage(shadeCanvas, dx, dy);
   if (isHit) {
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = 0.5;
@@ -346,30 +339,24 @@ function drawHeroFromAsset(ctx, role, tierIdx, anchorX, groundY, targetH, motion
     drawPixelHeroFallback(ctx, role, tierIdx, anchorX, groundY, targetH, alpha);
     return false;
   }
-  const safeH = Math.max(1, sprite.height);
-  const clampedTargetH = Math.min(targetH, PIXEL_H * 0.65);
-  const scale = clampedTargetH / safeH;
-  const dw = Math.max(1, Math.round(sprite.width * scale));
-  const dh = Math.max(1, Math.round(sprite.height * scale));
+  const scale = targetH / sprite.height;
+  const dw = Math.round(sprite.width * scale);
+  const dh = Math.round(sprite.height * scale);
   const dx = Math.round(anchorX - dw * 0.5);
   const dy = Math.round(groundY - dh + Math.round(dh * 0.04));
   drawOutlinedSprite(ctx, sprite, dx, dy, dw, dh, shadeAmount, alpha, false);
   return true;
 }
 
-function drawMonsterFromAsset(ctx, stageIdx, anchorX, baselineY, _targetH, state, alpha = 1) {
+function drawMonsterFromAsset(ctx, stageIdx, anchorX, baselineY, targetH, state, alpha = 1) {
   const frames = loadedSheets.monsters?.[stageIdx];
   if (!frames || frames.length === 0) return false;
-  const frameIdx = state.isHit ? frames.length - 1 : Math.floor(state.tick / 12) % Math.min(2, frames.length);
-  const sprite = frames[frameIdx];
-  if (!sprite) return false;
-
+  const sprite = state.isHit ? frames[frames.length - 1] : frames[Math.floor(state.tick / 12) % Math.min(2, frames.length)];
   const cfg = ASSET_PATHS.monsters[stageIdx] || { drawH: 40, yOffset: 0, anchorMode: "ground" };
-  const maxMonsterH = PIXEL_H * 0.68;
-  const baseH = Math.min(maxMonsterH, cfg.drawH * (state.sizeScale ?? 1));
-  const scale = baseH / Math.max(1, sprite.height);
-  const dw = Math.max(1, Math.round(sprite.width * scale));
-  const dh = Math.max(1, Math.round(sprite.height * scale));
+  const baseH = cfg.drawH * (state.sizeScale ?? 1);
+  const scale = Math.max(targetH * 0.2, baseH) / sprite.height;
+  const dw = Math.round(sprite.width * scale);
+  const dh = Math.round(sprite.height * scale);
   const dx = Math.round(anchorX - dw * 0.5);
   const dy = cfg.anchorMode === "waist"
     ? Math.round(baselineY - dh * 0.5 + (cfg.yOffset ?? 0))
@@ -517,7 +504,7 @@ let stageQuestions = [], monsterAlive = [], monsterLayout = [], monsterOverrideP
 let currentQuestionText = "", currentAnswer = 0, userInput = "", comboCount = 0, attackCycleIndex = 0;
 let timeLeft = STAGE_TIME_LIMIT, timerId = null, isAnimating = false, isPaused = false, wasPausedBeforeConfirm = false;
 let gameState = "title";
-let resultHeroType = "knight", resultTierIdx = 0, resultIsTimeout = false, resultAnimId = 0, resultTick = 0;
+let resultHeroType = "knight", resultTierIdx = 0, resultIsTimeout = false, resultAnimId = 0;
 let heroX = HERO_BASE_X, heroYOffset = 0, heroScale = 1, activeMotion = null, motionFrame = 0;
 let levelUpStartMs = 0, levelUpFlashAlpha = 0, levelUpBeamAlpha = 0, levelUpSparkTimer = 0, levelUpPendingAllClear = false;
 let monsterHitIndex = -1, monsterHitTimer = 0, scrollX = 0, animTick = 0, pixelW = 300;
@@ -675,7 +662,6 @@ function stopResultLoop() {
 
 function renderResultFrame() {
   const theme = WORLD_THEMES[resultTierIdx % WORLD_THEMES.length];
-  resultCtx.imageSmoothingEnabled = false;
   resultCtx.clearRect(0, 0, 140, 84);
   resultCtx.fillStyle = resultIsTimeout ? "#270c10" : theme.sky;
   resultCtx.fillRect(0, 0, 140, 84);
@@ -684,35 +670,38 @@ function renderResultFrame() {
   resultCtx.fillStyle = resultIsTimeout ? "#dc2626" : theme.grassTop;
   resultCtx.fillRect(0, 62, 140, GRASS_THICKNESS);
 
-  const bobY = resultIsTimeout ? 0 : Math.round(Math.sin(resultTick * 0.12) * 2.0);
-  const motion = resultIsTimeout ? "timeout_pose" : "evolved_pose";
-  const targetH = resultIsTimeout ? 60 : 52;
-  const groundY = (resultIsTimeout ? 68 : 69) + bobY;
-
-  const sprite = pickHeroFrame(
-    resultHeroType,
-    resultTierIdx,
-    motion,
-    Math.floor(resultTick / 16),
-    resultTick
-  );
-  if (!sprite) {
-    drawPixelHeroFallback(resultCtx, resultHeroType, resultTierIdx, 70, groundY, targetH, 1);
-    return;
+  const bobY = Math.round(Math.sin(animTick * 0.14) * 2.2);
+  if (resultIsTimeout) {
+    drawHeroFromAsset(
+      resultCtx,
+      resultHeroType,
+      resultTierIdx,
+      70,
+      68 + bobY,
+      63,
+      "timeout_pose",
+      Math.floor(animTick / 16),
+      animTick
+    );
+  } else {
+    drawHeroFromAsset(
+      resultCtx,
+      resultHeroType,
+      resultTierIdx,
+      70,
+      69 + bobY,
+      52,
+      "evolved_pose",
+      Math.floor(animTick / 14),
+      animTick
+    );
   }
-  const scale = targetH / Math.max(1, sprite.height);
-  const dw = Math.max(1, Math.round(sprite.width * scale));
-  const dh = Math.max(1, Math.round(sprite.height * scale));
-  const dx = Math.round(70 - dw * 0.5);
-  const dy = Math.round(groundY - dh + Math.round(dh * 0.04));
-  drawOutlinedSprite(resultCtx, sprite, dx, dy, dw, dh, 0, 1, false, true);
 }
 
 function startResultLoop(heroType, tierIdx, isTimeout) {
   resultHeroType = heroType;
   resultTierIdx = tierIdx;
   resultIsTimeout = isTimeout;
-  resultTick = 0;
   stopResultLoop();
 
   const tick = () => {
@@ -720,7 +709,6 @@ function startResultLoop(heroType, tierIdx, isTimeout) {
       resultAnimId = 0;
       return;
     }
-    resultTick += 1;
     renderResultFrame();
     resultAnimId = requestAnimationFrame(tick);
   };
