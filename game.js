@@ -72,6 +72,10 @@ const shadeCanvas = document.createElement("canvas");
 const shadeCtx = shadeCanvas.getContext("2d");
 const outlineCanvas = document.createElement("canvas");
 const outlineCtx = outlineCanvas.getContext("2d");
+const resultShadeCanvas = document.createElement("canvas");
+const resultShadeCtx = resultShadeCanvas.getContext("2d");
+const resultOutlineCanvas = document.createElement("canvas");
+const resultOutlineCtx = resultOutlineCanvas.getContext("2d");
 
 let assetLoadPromise = null;
 let assetRetryTimer = null;
@@ -272,40 +276,44 @@ function pickHeroFrame(role, tierIdx, motion, frame, tick) {
   return frames[Math.floor(tick / 10) % 4];
 }
 
-function drawOutlinedSprite(ctx, sprite, dx, dy, dw, dh, shadeAmount, alpha, isHit) {
+function drawOutlinedSprite(ctx, sprite, dx, dy, dw, dh, shadeAmount, alpha, isHit, useResultBuffer = false) {
   const w = Math.max(1, dw);
   const h = Math.max(1, dh);
+  const sCanvas = useResultBuffer ? resultShadeCanvas : shadeCanvas;
+  const sCtx = useResultBuffer ? resultShadeCtx : shadeCtx;
+  const oCanvas = useResultBuffer ? resultOutlineCanvas : outlineCanvas;
+  const oCtx = useResultBuffer ? resultOutlineCtx : outlineCtx;
 
-  ensureCanvasSize(shadeCanvas, w, h);
-  shadeCtx.clearRect(0, 0, w, h);
-  shadeCtx.imageSmoothingEnabled = false;
-  shadeCtx.drawImage(sprite, 0, 0, w, h);
+  ensureCanvasSize(sCanvas, w, h);
+  sCtx.clearRect(0, 0, w, h);
+  sCtx.imageSmoothingEnabled = false;
+  sCtx.drawImage(sprite, 0, 0, w, h);
 
   const clampedShade = Math.max(0, Math.min(0.65, shadeAmount));
   if (clampedShade > 0) {
-    shadeCtx.globalCompositeOperation = "source-atop";
-    shadeCtx.fillStyle = `rgba(8, 12, 24, ${clampedShade})`;
-    shadeCtx.fillRect(0, 0, w, h);
-    shadeCtx.globalCompositeOperation = "source-over";
+    sCtx.globalCompositeOperation = "source-atop";
+    sCtx.fillStyle = `rgba(8, 12, 24, ${clampedShade})`;
+    sCtx.fillRect(0, 0, w, h);
+    sCtx.globalCompositeOperation = "source-over";
   }
 
-  ensureCanvasSize(outlineCanvas, w + 2, h + 2);
-  outlineCtx.clearRect(0, 0, w + 2, h + 2);
-  outlineCtx.imageSmoothingEnabled = false;
+  ensureCanvasSize(oCanvas, w + 2, h + 2);
+  oCtx.clearRect(0, 0, w + 2, h + 2);
+  oCtx.imageSmoothingEnabled = false;
   for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    outlineCtx.drawImage(shadeCanvas, 1 + ox, 1 + oy, w, h);
+    oCtx.drawImage(sCanvas, 1 + ox, 1 + oy, w, h);
   }
-  outlineCtx.globalCompositeOperation = "source-in";
-  outlineCtx.fillStyle = isHit ? `rgba(255, 250, 210, ${OUTLINE_ALPHA})` : `rgba(8, 10, 18, ${OUTLINE_ALPHA})`;
-  outlineCtx.fillRect(0, 0, w + 2, h + 2);
-  outlineCtx.globalCompositeOperation = "destination-out";
-  outlineCtx.drawImage(shadeCanvas, 1, 1, w, h);
-  outlineCtx.globalCompositeOperation = "source-over";
+  oCtx.globalCompositeOperation = "source-in";
+  oCtx.fillStyle = isHit ? `rgba(255, 250, 210, ${OUTLINE_ALPHA})` : `rgba(8, 10, 18, ${OUTLINE_ALPHA})`;
+  oCtx.fillRect(0, 0, w + 2, h + 2);
+  oCtx.globalCompositeOperation = "destination-out";
+  oCtx.drawImage(sCanvas, 1, 1, w, h);
+  oCtx.globalCompositeOperation = "source-over";
 
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.drawImage(outlineCanvas, dx - 1, dy - 1);
-  ctx.drawImage(shadeCanvas, dx, dy);
+  ctx.drawImage(oCanvas, dx - 1, dy - 1);
+  ctx.drawImage(sCanvas, dx, dy);
   if (isHit) {
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = 0.5;
@@ -671,22 +679,28 @@ function renderResultFrame() {
   resultCtx.fillStyle = resultIsTimeout ? "#dc2626" : theme.grassTop;
   resultCtx.fillRect(0, 62, 140, GRASS_THICKNESS);
 
-  const bobY = Math.sin(resultTick * 0.12) * 2.0;
+  const bobY = Math.round(Math.sin(resultTick * 0.12) * 2.0);
   const motion = resultIsTimeout ? "timeout_pose" : "evolved_pose";
   const targetH = resultIsTimeout ? 63 : 52;
   const groundY = (resultIsTimeout ? 68 : 69) + bobY;
 
-  drawHeroFromAsset(
-    resultCtx,
+  const sprite = pickHeroFrame(
     resultHeroType,
     resultTierIdx,
-    70,
-    groundY,
-    targetH,
     motion,
     Math.floor(resultTick / 16),
     resultTick
   );
+  if (!sprite) {
+    drawPixelHeroFallback(resultCtx, resultHeroType, resultTierIdx, 70, groundY, targetH, 1);
+    return;
+  }
+  const scale = targetH / sprite.height;
+  const dw = Math.round(sprite.width * scale);
+  const dh = Math.round(sprite.height * scale);
+  const dx = Math.round(70 - dw * 0.5);
+  const dy = Math.round(groundY - dh + Math.round(dh * 0.04));
+  drawOutlinedSprite(resultCtx, sprite, dx, dy, dw, dh, 0, 1, false, true);
 }
 
 function startResultLoop(heroType, tierIdx, isTimeout) {
