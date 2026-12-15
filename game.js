@@ -353,12 +353,19 @@ function drawHeroFromAsset(ctx, role, tierIdx, anchorX, groundY, targetH, motion
 function drawMonsterFromAsset(ctx, stageIdx, anchorX, baselineY, targetH, state, alpha = 1) {
   const frames = loadedSheets.monsters?.[stageIdx];
   if (!frames || frames.length === 0) return false;
-  const sprite = state.isHit ? frames[frames.length - 1] : frames[Math.floor(state.tick / 12) % Math.min(2, frames.length)];
+  const sprite = state.isHit
+    ? frames[frames.length - 1]
+    : frames[Math.floor(state.tick / 12) % Math.min(2, frames.length)];
   const cfg = ASSET_PATHS.monsters[stageIdx] || { drawH: 40, yOffset: 0, anchorMode: "ground" };
-  const baseH = cfg.drawH * (state.sizeScale ?? 1);
-  const scale = Math.max(targetH * 0.2, baseH) / sprite.height;
-  const dw = Math.round(sprite.width * scale);
-  const dh = Math.round(sprite.height * scale);
+
+  // 로컬(file://)과 웹 환경 간 프레임 디코딩/여백 편차로 몬스터가 2배 커지는 현상 방지
+  const safeSpriteH = Math.max(12, sprite.height || 12);
+  const clampedDrawH = Math.min(cfg.drawH, targetH * 2.6);
+  const baseH = clampedDrawH * Math.max(0.5, Math.min(1.35, state.sizeScale ?? 1));
+  const scale = Math.max(targetH * 0.25, baseH) / safeSpriteH;
+
+  const dw = Math.max(1, Math.round(sprite.width * scale));
+  const dh = Math.max(1, Math.round(sprite.height * scale));
   const dx = Math.round(anchorX - dw * 0.5);
   const dy = cfg.anchorMode === "waist"
     ? Math.round(baselineY - dh * 0.5 + (cfg.yOffset ?? 0))
@@ -366,6 +373,7 @@ function drawMonsterFromAsset(ctx, stageIdx, anchorX, baselineY, targetH, state,
   drawOutlinedSprite(ctx, sprite, dx, dy, dw, dh, state.shadeAmount ?? 0, alpha, state.isHit);
   return true;
 }
+
 
 function drawPixelMonster(ctx, stageIdx, anchorX, groundY, scale, hitFlash, alpha = 1, shadeAmount = 0) {
   const pal = MONSTER_PALETTES[stageIdx % MONSTER_PALETTES.length];
