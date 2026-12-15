@@ -1,4 +1,4 @@
-// Math Hero - The Quest v2.0.4 (with DEV panel)
+// Math Hero - The Quest v2.0.5 (with DEV panel)
 
 const TOTAL_STAGES = 5;
 const STAGE_TIME_LIMIT = 60;
@@ -72,6 +72,7 @@ const shadeCanvas = document.createElement("canvas");
 const shadeCtx = shadeCanvas.getContext("2d");
 const outlineCanvas = document.createElement("canvas");
 const outlineCtx = outlineCanvas.getContext("2d");
+const spriteBottomRatioCache = new WeakMap();
 
 let assetLoadPromise = null;
 let assetRetryTimer = null;
@@ -175,7 +176,6 @@ async function loadOneHeroSlot(role, idx, force = false) {
     : sliceGridFrames(img, spec.cols, spec.rows, spec.count, { trim: false });
 }
 
-
 async function loadOneMonsterSlot(idx, force = false) {
   if (!force && loadedSheets.monsters[idx]?.length) return;
   const cfg = ASSET_PATHS.monsters[idx];
@@ -183,7 +183,6 @@ async function loadOneMonsterSlot(idx, force = false) {
   if (!img) return;
   loadedSheets.monsters[idx] = sliceGridFrames(img, cfg.cols, cfg.rows, cfg.count, { trim: false });
 }
-
 
 async function preloadBattleAssets(force = false, priorityHero = "knight", priorityStage = 1) {
   if (assetLoadPromise && !force) return assetLoadPromise;
@@ -360,11 +359,10 @@ function drawMonsterFromAsset(ctx, stageIdx, anchorX, baselineY, targetH, state,
     : frames[Math.floor(state.tick / 12) % Math.min(2, frames.length)];
   const cfg = ASSET_PATHS.monsters[stageIdx] || { drawH: 40, yOffset: 0, anchorMode: "ground" };
 
-  // 로컬(file://)과 웹 환경 간 프레임 디코딩/여백 편차로 몬스터가 2배 커지는 현상 방지
   const safeSpriteH = Math.max(12, sprite.height || 12);
-  const clampedDrawH = Math.min(cfg.drawH, targetH * 2.6);
-  const baseH = clampedDrawH * Math.max(0.5, Math.min(1.35, state.sizeScale ?? 1));
-  const scale = Math.max(targetH * 0.25, baseH) / safeSpriteH;
+  const sizeScale = Math.max(0.5, Math.min(1.35, state.sizeScale ?? 1));
+  const baseH = cfg.drawH * sizeScale;
+  const scale = baseH / safeSpriteH;
 
   const dw = Math.max(1, Math.round(sprite.width * scale));
   const dh = Math.max(1, Math.round(sprite.height * scale));
@@ -375,7 +373,6 @@ function drawMonsterFromAsset(ctx, stageIdx, anchorX, baselineY, targetH, state,
   drawOutlinedSprite(ctx, sprite, dx, dy, dw, dh, state.shadeAmount ?? 0, alpha, state.isHit);
   return true;
 }
-
 
 function drawPixelMonster(ctx, stageIdx, anchorX, groundY, scale, hitFlash, alpha = 1, shadeAmount = 0) {
   const pal = MONSTER_PALETTES[stageIdx % MONSTER_PALETTES.length];
@@ -564,9 +561,39 @@ const pauseOverlay = document.getElementById("pause-overlay");
 const questionCoverEl = document.getElementById("question-pause-cover");
 const pauseDimBackdrop = document.getElementById("pause-dim-backdrop");
 
+function getSpriteBottomRatio(sprite) {
+  if (!sprite) return 1;
+  if (spriteBottomRatioCache.has(sprite)) {
+    return spriteBottomRatioCache.get(sprite);
+  }
+  let ratio = 1;
+  try {
+    const ctx = sprite.getContext("2d");
+    const { data } = ctx.getImageData(0, 0, sprite.width, sprite.height);
+    let maxY = -1;
+    for (let y = sprite.height - 1; y >= 0; y--) {
+      const rowOffset = y * sprite.width * 4;
+      for (let x = 0; x < sprite.width; x++) {
+        if (data[rowOffset + x * 4 + 3] > 20) {
+          maxY = y + 1;
+          break;
+        }
+      }
+      if (maxY !== -1) break;
+    }
+    if (maxY > 0) ratio = maxY / sprite.height;
+  } catch (_) {
+    ratio = 1;
+  }
+  spriteBottomRatioCache.set(sprite, ratio);
+  return ratio;
+}
+
 function renderHeroSelectionPreviews() {
   const canvases = document.querySelectorAll(".hero-preview-canvas");
   const size = 96;
+  const baselineY = size - 5;
+
   canvases.forEach((cvs) => {
     const role = cvs.dataset.heroPreview;
     const ctx = cvs.getContext("2d");
@@ -576,16 +603,33 @@ function renderHeroSelectionPreviews() {
 
     const frames = loadedSheets[role]?.[0];
     if (!frames || frames.length === 0) {
-      drawPixelHeroFallback(ctx, role, 0, size * 0.5, size - 6, 78, 1);
+      const fallbackFootAdjust = role === "knight" ? 6 : 0;
+      drawPixelHeroFallback(
+        ctx,
+        role,
+        0,
+        size * 0.5,
+        Math.min(size - 1, baselineY + fallbackFootAdjust),
+        role === "knight" ? 86 : 78,
+        1
+      );
       return;
     }
-    const runPair = role === "princess" ? [5, 6] : [6, 7];
+
+    const runPair = role === "princess" ? [5, 6] : [0, 1];
     const sprite = frames[runPair[Math.floor(animTick / 12) % runPair.length] % frames.length];
-    const scale = Math.min((size - 10) / sprite.height, (size - 8) / sprite.width);
+    const heroBoost = role === "knight" ? 1.21 : 1.0;
+    const scale = Math.min((size - 10) / sprite.height, (size - 8) / sprite.width) * heroBoost;
     const dw = Math.round(sprite.width * scale);
     const dh = Math.round(sprite.height * scale);
     const dx = Math.round((size - dw) * 0.5);
-    const dy = Math.round(size - 5 - dh);
+
+    const bottomRatio = getSpriteBottomRatio(sprite);
+    const footOffset = Math.round(dh * bottomRatio);
+    const roleFootAdjust = role === "knight" ? 6 : 0;
+    const targetBaselineY = Math.min(size - 1, baselineY + roleFootAdjust);
+    const dy = Math.round(targetBaselineY - footOffset);
+
     ctx.drawImage(sprite, dx, dy, dw, dh);
   });
 }
@@ -629,9 +673,9 @@ function generateRandomMonsterLayout() {
     const depthRatio = zOrder / denom;
     return {
       dx: -Math.round(Math.random() * 55),
-      dyNorm: Math.max(0, Math.min(1, depthRatio + (Math.random() - 0.5) * 0.05)),
+      dyNorm: depthRatio,
       zOrder,
-      fixedScale: 0.91 + depthRatio * 0.11,
+      fixedScale: 1,
     };
   });
 }
@@ -651,12 +695,20 @@ function getApproachOffset() {
   return Math.round(Math.pow(elapsed, 1.15) * Math.max(0, pixelW - 26 - (HERO_BASE_X + 38)));
 }
 
+function getMonsterRangeScale(stageIdx) {
+  if (stageIdx === 2) return 0.75 * 1.5;
+  if (stageIdx === 1 || stageIdx === 4) return 0.75;
+  return 1;
+}
+
 function getMonsterAnchor(mobIdx) {
   const grassTopY = PIXEL_H - 22;
+  const stageIdx = Math.min(ASSET_PATHS.monsters.length - 1, currentStage - 1);
+  const bottomRange = Math.max(12, PIXEL_H - grassTopY - 4) * getMonsterRangeScale(stageIdx);
   const approachPx = getApproachOffset();
   const layout = monsterLayout[mobIdx] || { dx: -mobIdx * 4, dyNorm: 0.5, zOrder: mobIdx, fixedScale: 1 };
   const baseX = Math.min(pixelW - 14, Math.max(HERO_BASE_X + 38, pixelW - 26 - approachPx + layout.dx));
-  const baseY = grassTopY + 2 + layout.dyNorm * ((GRASS_THICKNESS - 2) * 1.3);
+  const baseY = grassTopY + 1 + layout.dyNorm * bottomRange;
   const override = monsterOverridePos[mobIdx];
   return { x: override ? override.x : baseX, y: override ? override.y : baseY, baseX, baseY, layout };
 }
@@ -843,21 +895,29 @@ function renderBattleLoop(now = performance.now()) {
 
   const aliveIndices = monsterAlive.map((alive, idx) => (alive ? idx : -1)).filter((idx) => idx !== -1);
   const orderedIndices = [...aliveIndices].sort((a, b) => (monsterLayout[a]?.zOrder ?? a) - (monsterLayout[b]?.zOrder ?? b));
-  const topLayerIdx = orderedIndices.length > 0 ? orderedIndices[orderedIndices.length - 1] : -1;
+  const totalAlive = orderedIndices.length;
+  const bottomRange = Math.max(12, PIXEL_H - grassTopY - 4) * getMonsterRangeScale(stageIdx);
 
-  for (const mobIdx of orderedIndices) {
+  for (let drawOrder = 0; drawOrder < totalAlive; drawOrder++) {
+    const mobIdx = orderedIndices[drawOrder];
+    const rankFromTop = totalAlive - 1 - drawOrder;
+    const ratio = totalAlive > 1 ? rankFromTop / (totalAlive - 1) : 0;
+
     const pos = getMonsterAnchor(mobIdx);
-    const layout = pos.layout;
-    const shadeAmount = mobIdx === topLayerIdx ? 0 : Math.max(0.08, (1 - layout.dyNorm) * 0.36);
+    const shadeAmount = Math.min(0.65, rankFromTop * 0.05);
+    const layerScale = Math.max(0.5, 1 - rankFromTop * 0.02);
     const isImp = cfg.anchorMode === "waist";
+
+    const layerY = grassTopY + 1 + (1 - ratio) * bottomRange;
     const baselineY = isImp
-      ? heroWaistY - 5 + layout.dyNorm * 13 + Math.sin(animTick * 0.1 + mobIdx * 1.1) * cfg.jitterY
-      : Math.round(pos.y + (cfg.footAdjust ?? 0));
+      ? heroWaistY - 5 + (1 - ratio) * 14 + Math.sin(animTick * 0.1 + mobIdx * 1.1) * cfg.jitterY
+      : Math.round(layerY + (cfg.footAdjust ?? 0));
+
     const hitFlash = mobIdx === monsterHitIndex && monsterHitTimer > 0;
     const alpha = isCutscene ? 0.08 : 0.96;
 
-    if (!drawMonsterFromAsset(battleCtx, stageIdx, pos.x, baselineY, 16, { isHit: hitFlash, tick: animTick + mobIdx * 6, shadeAmount, sizeScale: layout.fixedScale ?? 1 }, alpha)) {
-      drawPixelMonster(battleCtx, stageIdx, pos.x, baselineY, 1.15 * (layout.fixedScale ?? 1), hitFlash, alpha, shadeAmount);
+    if (!drawMonsterFromAsset(battleCtx, stageIdx, pos.x, baselineY, 16, { isHit: hitFlash, tick: animTick + mobIdx * 6, shadeAmount, sizeScale: layerScale }, alpha)) {
+      drawPixelMonster(battleCtx, stageIdx, pos.x, baselineY, 1.15 * layerScale, hitFlash, alpha, shadeAmount);
     }
   }
 
@@ -1135,15 +1195,13 @@ devPanel?.addEventListener("click", (e) => {
   } else if (action === "stage-next") {
     currentStage = Math.min(TOTAL_STAGES, currentStage + 1);
     startStage();
-  } else if (action === "combo-5") {
-    comboCount = JUMP_SLAM_COMBO;
-    updateComboBadge();
-    fxText.style.color = "#fef08a";
-    fxText.textContent = "DEV 5-COMBO READY";
-    setTimeout(() => { if (fxText.textContent === "DEV 5-COMBO READY") fxText.textContent = ""; }, 900);
-  } else if (action === "time-minus") {
-    timeLeft = Math.max(0.1, timeLeft - 10);
-    updateTimeGaugeVisual();
+  } else if (action === "hit-answer") {
+    if (gameState !== "playing" || isAnimating) return;
+    isPaused = false;
+    setPauseVisualState(false);
+    userInput = String(currentAnswer);
+    updateScreen();
+    checkAnswer();
   } else if (action === "stage-clear") {
     startLevelUpCutscene(currentStage >= TOTAL_STAGES);
   } else if (action === "time-up") {
@@ -1151,8 +1209,6 @@ devPanel?.addEventListener("click", (e) => {
     timeLeft = 0;
     updateTimeGaugeVisual();
     showResult("timeout");
-  } else if (action === "home") {
-    goHome();
   }
 });
 
