@@ -171,9 +171,10 @@ async function loadOneHeroSlot(role, idx, force = false) {
   const img = await loadImagePromise(src);
   if (!img) return;
   loadedSheets[role][idx] = role === "knight"
-    ? sliceGridFrames(img, 4, 4, 16, { trim: true })
+    ? sliceGridFrames(img, 4, 4, 16, { trim: false })
     : sliceGridFrames(img, spec.cols, spec.rows, spec.count, { trim: false });
 }
+
 
 async function loadOneMonsterSlot(idx, force = false) {
   if (!force && loadedSheets.monsters[idx]?.length) return;
