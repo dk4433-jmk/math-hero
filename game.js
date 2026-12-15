@@ -348,13 +348,13 @@ function drawHeroFromAsset(ctx, role, tierIdx, anchorX, groundY, targetH, motion
   return true;
 }
 
-function drawMonsterFromAsset(ctx, stageIdx, anchorX, baselineY, targetH, state, alpha = 1) {
+function drawMonsterFromAsset(ctx, stageIdx, anchorX, baselineY, _targetH, state, alpha = 1) {
   const frames = loadedSheets.monsters?.[stageIdx];
   if (!frames || frames.length === 0) return false;
   const sprite = state.isHit ? frames[frames.length - 1] : frames[Math.floor(state.tick / 12) % Math.min(2, frames.length)];
   const cfg = ASSET_PATHS.monsters[stageIdx] || { drawH: 40, yOffset: 0, anchorMode: "ground" };
   const baseH = cfg.drawH * (state.sizeScale ?? 1);
-  const scale = Math.max(targetH * 0.2, baseH) / sprite.height;
+  const scale = baseH / Math.max(1, sprite.height);
   const dw = Math.round(sprite.width * scale);
   const dh = Math.round(sprite.height * scale);
   const dx = Math.round(anchorX - dw * 0.5);
@@ -504,7 +504,7 @@ let stageQuestions = [], monsterAlive = [], monsterLayout = [], monsterOverrideP
 let currentQuestionText = "", currentAnswer = 0, userInput = "", comboCount = 0, attackCycleIndex = 0;
 let timeLeft = STAGE_TIME_LIMIT, timerId = null, isAnimating = false, isPaused = false, wasPausedBeforeConfirm = false;
 let gameState = "title";
-let resultHeroType = "knight", resultTierIdx = 0, resultIsTimeout = false, resultAnimId = 0;
+let resultHeroType = "knight", resultTierIdx = 0, resultIsTimeout = false, resultAnimId = 0, resultTick = 0;
 let heroX = HERO_BASE_X, heroYOffset = 0, heroScale = 1, activeMotion = null, motionFrame = 0;
 let levelUpStartMs = 0, levelUpFlashAlpha = 0, levelUpBeamAlpha = 0, levelUpSparkTimer = 0, levelUpPendingAllClear = false;
 let monsterHitIndex = -1, monsterHitTimer = 0, scrollX = 0, animTick = 0, pixelW = 300;
@@ -662,6 +662,7 @@ function stopResultLoop() {
 
 function renderResultFrame() {
   const theme = WORLD_THEMES[resultTierIdx % WORLD_THEMES.length];
+  resultCtx.imageSmoothingEnabled = false;
   resultCtx.clearRect(0, 0, 140, 84);
   resultCtx.fillStyle = resultIsTimeout ? "#270c10" : theme.sky;
   resultCtx.fillRect(0, 0, 140, 84);
@@ -670,38 +671,29 @@ function renderResultFrame() {
   resultCtx.fillStyle = resultIsTimeout ? "#dc2626" : theme.grassTop;
   resultCtx.fillRect(0, 62, 140, GRASS_THICKNESS);
 
-  const bobY = Math.round(Math.sin(animTick * 0.14) * 2.2);
-  if (resultIsTimeout) {
-    drawHeroFromAsset(
-      resultCtx,
-      resultHeroType,
-      resultTierIdx,
-      70,
-      68 + bobY,
-      63,
-      "timeout_pose",
-      Math.floor(animTick / 16),
-      animTick
-    );
-  } else {
-    drawHeroFromAsset(
-      resultCtx,
-      resultHeroType,
-      resultTierIdx,
-      70,
-      69 + bobY,
-      52,
-      "evolved_pose",
-      Math.floor(animTick / 14),
-      animTick
-    );
-  }
+  const bobY = Math.sin(resultTick * 0.12) * 2.0;
+  const motion = resultIsTimeout ? "timeout_pose" : "evolved_pose";
+  const targetH = resultIsTimeout ? 63 : 52;
+  const groundY = (resultIsTimeout ? 68 : 69) + bobY;
+
+  drawHeroFromAsset(
+    resultCtx,
+    resultHeroType,
+    resultTierIdx,
+    70,
+    groundY,
+    targetH,
+    motion,
+    Math.floor(resultTick / 16),
+    resultTick
+  );
 }
 
 function startResultLoop(heroType, tierIdx, isTimeout) {
   resultHeroType = heroType;
   resultTierIdx = tierIdx;
   resultIsTimeout = isTimeout;
+  resultTick = 0;
   stopResultLoop();
 
   const tick = () => {
@@ -709,6 +701,7 @@ function startResultLoop(heroType, tierIdx, isTimeout) {
       resultAnimId = 0;
       return;
     }
+    resultTick += 1;
     renderResultFrame();
     resultAnimId = requestAnimationFrame(tick);
   };
