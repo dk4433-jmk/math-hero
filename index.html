@@ -101,15 +101,27 @@
       </div>
     </div>
 
-    <!-- Top: Meta + Question Board + Controls + Keypad (Swapped with Battle Stage) -->
-    <section id="bottom-area">
+    <!-- Top: Battle Stage (Fixed) -->
+    <section id="top-area">
       <div id="hud-strip">
         <div id="hero-gear">Lv.1 WOOD</div>
         <div id="time-bar-wrap">
           <div id="time-bar"></div>
         </div>
+        <div id="monster-hp">×10</div>
       </div>
 
+      <div id="battle-stage">
+        <canvas id="battle-canvas"></canvas>
+        <div id="combo-badge"></div>
+        <div id="fx-text"></div>
+        <div id="stage-monster-badge">MON 10/10</div>
+        <div id="pause-overlay" class="hidden">PAUSE</div>
+      </div>
+    </section>
+
+    <!-- Bottom: Meta + Board (Fixed) + Controls + Keypad (Auto-scaled) -->
+    <section id="bottom-area">
       <div id="meta-strip">
         <div id="progress-dots"></div>
         <div id="stage-info">+ · STG 1/5 · Q 1/10</div>
@@ -158,20 +170,10 @@
           <button type="button" class="key-btn submit-btn">✓</button>
         </div>
       </div>
+
+      <div id="game-footer-credit" aria-label="Game credit">CRAFTED BY J.M.K · v1.0.0</div>
     </section>
 
-    <!-- Bottom: Battle Stage -->
-    <section id="top-area">
-      <div id="battle-stage">
-        <canvas id="battle-canvas"></canvas>
-        <div id="combo-badge"></div>
-        <div id="fx-text"></div>
-        <div id="stage-monster-badge">MON 10/10</div>
-        <div id="pause-overlay" class="hidden">PAUSE</div>
-      </div>
-    </section>
-
-    <div id="game-footer-credit" aria-label="Game credit">CRAFTED BY J.M.K · v2.0.0</div>
     <div id="pause-dim-backdrop" class="hidden"></div>
   </div>
 
