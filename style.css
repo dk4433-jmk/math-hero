@@ -554,6 +554,52 @@ button, .choice-btn, .key-btn {
   transition: width 0.1s linear, background-color 0.2s;
 }
 
+.dev-pill-btn {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  color: #fde047;
+  background: rgba(120, 53, 15, 0.55);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  border-radius: 8px;
+  padding: 2px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dev-pill-btn.active {
+  background: #ca8a04;
+  color: #090d16;
+}
+
+#dev-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+}
+
+.dev-btn {
+  flex: 1 1 auto;
+  padding: 4px 6px;
+  font-size: 10px;
+  font-weight: 800;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.95);
+  color: #f8fafc;
+  cursor: pointer;
+}
+
+.dev-btn:active {
+  transform: scale(0.95);
+  border-color: #fde047;
+  color: #fde047;
+}
+
 #battle-stage {
   position: relative;
   height: var(--battle-stage-h);

@@ -1,4 +1,4 @@
-// Math Hero - The Quest v2.0.4 (Clean production game.js)
+// Math Hero - The Quest v2.0.4 (with DEV panel)
 
 const TOTAL_STAGES = 5;
 const STAGE_TIME_LIMIT = 60;
@@ -536,6 +536,8 @@ const pauseBtn = document.getElementById("pause-btn");
 const pauseIconEl = pauseBtn.querySelector(".icon-pause");
 const playIconEl = pauseBtn.querySelector(".icon-play");
 const quitBtn = document.getElementById("quit-btn");
+const devToggleBtn = document.getElementById("dev-toggle-btn");
+const devPanel = document.getElementById("dev-panel");
 const timeBar = document.getElementById("time-bar");
 const battleStage = document.getElementById("battle-stage");
 const battleCanvas = document.getElementById("battle-canvas");
@@ -1051,6 +1053,8 @@ function goHome() {
   stopResultLoop();
   isPaused = wasPausedBeforeConfirm = isAnimating = false;
   monsterOverridePos = {}; magicProjectiles = []; comboCount = attackCycleIndex = 0;
+  devPanel?.classList.add("hidden");
+  devToggleBtn?.classList.remove("active");
   setPauseVisualState(false); updateComboBadge();
   heroX = HERO_BASE_X; heroYOffset = 0; activeMotion = null; motionFrame = 0;
   gameState = "start"; fxText.textContent = "";
@@ -1104,6 +1108,43 @@ pauseBtn.addEventListener("click", () => { if (gameState !== "playing" || isAnim
 quitBtn.addEventListener("click", () => { if (gameState !== "playing" || isAnimating) return; wasPausedBeforeConfirm = isPaused; isPaused = true; confirmScreen.classList.remove("hidden"); });
 confirmYesBtn.addEventListener("click", () => { confirmScreen.classList.add("hidden"); wasPausedBeforeConfirm = false; goHome(); });
 confirmNoBtn.addEventListener("click", () => { confirmScreen.classList.add("hidden"); isPaused = wasPausedBeforeConfirm; wasPausedBeforeConfirm = false; setPauseVisualState(isPaused); });
+
+devToggleBtn?.addEventListener("click", () => {
+  const isOpen = !devPanel.classList.toggle("hidden");
+  devToggleBtn.classList.toggle("active", isOpen);
+});
+
+devPanel?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".dev-btn");
+  if (!btn) return;
+  const action = btn.dataset.dev;
+
+  if (action === "stage-prev") {
+    currentStage = Math.max(1, currentStage - 1);
+    startStage();
+  } else if (action === "stage-next") {
+    currentStage = Math.min(TOTAL_STAGES, currentStage + 1);
+    startStage();
+  } else if (action === "combo-5") {
+    comboCount = JUMP_SLAM_COMBO;
+    updateComboBadge();
+    fxText.style.color = "#fef08a";
+    fxText.textContent = "DEV 5-COMBO READY";
+    setTimeout(() => { if (fxText.textContent === "DEV 5-COMBO READY") fxText.textContent = ""; }, 900);
+  } else if (action === "time-minus") {
+    timeLeft = Math.max(0.1, timeLeft - 10);
+    updateTimeGaugeVisual();
+  } else if (action === "stage-clear") {
+    startLevelUpCutscene(currentStage >= TOTAL_STAGES);
+  } else if (action === "time-up") {
+    clearInterval(timerId);
+    timeLeft = 0;
+    updateTimeGaugeVisual();
+    showResult("timeout");
+  } else if (action === "home") {
+    goHome();
+  }
+});
 
 function startStage() {
   stopResultLoop();
@@ -1204,7 +1245,7 @@ document.querySelectorAll(".key-btn").forEach((btn) => btn.addEventListener("cli
 }));
 
 function bindPressFeedback() {
-  const targets = document.querySelectorAll(".key-btn, .ctrl-btn, .choice-btn, .sub-action-btn, .primary-btn");
+  const targets = document.querySelectorAll(".key-btn, .ctrl-btn, .choice-btn, .sub-action-btn, .primary-btn, .dev-pill-btn, .dev-btn");
   targets.forEach((el) => {
     const pressOn = () => el.classList.add("is-pressed");
     const pressOff = () => el.classList.remove("is-pressed");
