@@ -1,5 +1,6 @@
-// Math Hero - The Quest v2.1.7
+// Math Hero - The Quest v2.2.2 (Knight Rank lv1~lv6 Progression)
 
+const APP_VERSION = "v2.2.2";
 const TOTAL_STAGES = 6;
 const BOSS_STAGE = 6;
 const BOSS_MAX_HP = 10;
@@ -10,18 +11,19 @@ const LEVELUP_DURATION_MS = 5000;
 const BOSS_FADE_MS = 2000;
 const BOSS_VICTORY_MOVE_MS = 900;
 const BOSS_DOPAMINE_HOLD_MS = LEVELUP_DURATION_MS;
-const GRASS_THICKNESS = 10;
-const OUTLINE_ALPHA = 0.75;
-const PIXEL_H = 96;
-const HERO_BASE_X = 52;
+const STAGE_INTRO_DURATION_MS = 1150;
+const GRASS_THICKNESS = 14;
+const PIXEL_H = 144;
+const HERO_BASE_X = 76;
 
 const ASSET_PATHS = {
   knight: [
-    "./assets/knight/lv1.png",
-    "./assets/knight/lv2.png",
-    "./assets/knight/lv3.png",
-    "./assets/knight/lv4.png",
-    "./assets/knight/lv5.png",
+    { src: "./assets/knight/lv1.png", cols: 5, rows: 4, count: 20 },
+    { src: "./assets/knight/lv2.png", cols: 5, rows: 4, count: 20 },
+    { src: "./assets/knight/lv3.png", cols: 5, rows: 4, count: 20 },
+    { src: "./assets/knight/lv4.png", cols: 5, rows: 4, count: 20 },
+    { src: "./assets/knight/lv5.png", cols: 5, rows: 4, count: 20 },
+    { src: "./assets/knight/lv6.png", cols: 5, rows: 4, count: 20 },
   ],
   princess: [
     { src: "./assets/princess/lv1.png", cols: 5, rows: 4, count: 20 },
@@ -31,20 +33,20 @@ const ASSET_PATHS = {
     { src: "./assets/princess/lv5.png", cols: 5, rows: 4, count: 20 },
   ],
   monsters: [
-    { src: "./assets/monsters/slime_sheet.png", cols: 5, rows: 1, count: 5, drawH: 48, yOffset: 3, footAdjust: 2, anchorMode: "ground", jitterY: 0 },
-    { src: "./assets/monsters/goblin_sheet.png", cols: 2, rows: 3, count: 5, drawH: 38, yOffset: 1, footAdjust: 1, anchorMode: "ground", jitterY: 0 },
-    { src: "./assets/monsters/golem_sheet.png", cols: 3, rows: 2, count: 5, drawH: 84, yOffset: 1, footAdjust: 1, anchorMode: "ground", jitterY: 0 },
-    { src: "./assets/monsters/imp_sheet.png", cols: 5, rows: 1, count: 5, drawH: 160, yOffset: 0, footAdjust: 0, anchorMode: "waist", jitterY: 5 },
-    { src: "./assets/monsters/lich_sheet.png", cols: 3, rows: 2, count: 5, drawH: 87, yOffset: 4, footAdjust: 3, anchorMode: "ground", jitterY: 0 },
+    { src: "./assets/monsters/slime_sheet.png", cols: 5, rows: 1, count: 5, drawH: 72, yOffset: 4, footAdjust: 3, anchorMode: "ground", jitterY: 0 },
+    { src: "./assets/monsters/goblin_sheet.png", cols: 2, rows: 3, count: 5, drawH: 57, yOffset: 2, footAdjust: 2, anchorMode: "ground", jitterY: 0 },
+    { src: "./assets/monsters/golem_sheet.png", cols: 3, rows: 2, count: 5, drawH: 126, yOffset: 2, footAdjust: 2, anchorMode: "ground", jitterY: 0 },
+    { src: "./assets/monsters/imp_sheet.png", cols: 5, rows: 1, count: 5, drawH: 240, yOffset: 0, footAdjust: 0, anchorMode: "waist", jitterY: 8 },
+    { src: "./assets/monsters/lich_sheet.png", cols: 3, rows: 2, count: 5, drawH: 130, yOffset: 6, footAdjust: 4, anchorMode: "ground", jitterY: 0 },
   ],
   boss: {
     src: "./assets/monsters/dragon_sheet.png",
     cols: 3,
     rows: 3,
     count: 9,
-    drawH: 78 * 1.25,
-    yOffset: 2,
-    footAdjust: 2,
+    drawH: 117 * 1.25,
+    yOffset: 3,
+    footAdjust: 3,
   },
 };
 
@@ -86,15 +88,31 @@ const MONSTER_PALETTES = [
 ];
 
 const loadedSheets = { knight: [], princess: [], monsters: [], boss: [] };
-const shadeCanvas = document.createElement("canvas");
-const shadeCtx = shadeCanvas.getContext("2d");
-const outlineCanvas = document.createElement("canvas");
-const outlineCtx = outlineCanvas.getContext("2d");
-const spriteBottomRatioCache = new WeakMap();
 
 let assetLoadPromise = null;
-let assetRetryTimer = null;
-let assetRetryCount = 0;
+let selectedHero = "knight", selectedLevel = 1, currentStage = 1, questionIndex = 1;
+let stageQuestions = [], monsterAlive = [], monsterLayout = [], monsterOverridePos = {};
+let bossHp = BOSS_MAX_HP, bossAnimMode = "walk", bossAttackFrame = 0, bossFadeAlpha = 1;
+let bossDefeatStartMs = 0, bossVictoryStartMs = 0, bossDopamineTimerMs = 0;
+let currentQuestionText = "", currentAnswer = 0, userInput = "", comboCount = 0, attackCycleIndex = 0;
+let timeLeft = STAGE_TIME_LIMIT, timerId = null, isAnimating = false, isPaused = false, wasPausedBeforeConfirm = false;
+let gameState = "title";
+let resultHeroType = "knight", resultTierIdx = 0, resultIsTimeout = false, resultAnimId = 0;
+let heroX = HERO_BASE_X, heroYOffset = 0, heroScale = 1, activeMotion = null, motionFrame = 0;
+let stageIntroActive = false, stageIntroStartMs = 0, stageIntroPausedElapsedMs = 0, stageIntroLastNowMs = 0;
+let levelUpStartMs = 0, levelUpReadyStartMs = 0, levelUpFlashAlpha = 0, levelUpBeamAlpha = 0, levelUpSparkTimer = 0, levelUpPendingAllClear = false;
+let monsterHitIndex = -1, monsterHitTimer = 0, scrollX = 0, animTick = 0, pixelW = 420;
+let sparks = [], effects = [], magicProjectiles = [];
+let skillPopupTimer = null, bannerTimer = null;
+
+function syncBottomVersionLabel() {
+  document.querySelectorAll("#version-label, #app-version, #credit-version, #footer-version, .version-label, .version-badge, .footer-version, [data-version]")
+    .forEach((el) => { el.textContent = APP_VERSION; });
+  const creditEl = document.getElementById("game-footer-credit");
+  if (creditEl) {
+    creditEl.textContent = creditEl.textContent.replace(/\bv?\d+\.\d+\.\d+\b/, APP_VERSION);
+  }
+}
 
 const isBossStage = (stage = currentStage) => stage === BOSS_STAGE;
 const getStageTargetCount = (stage = currentStage) => (isBossStage(stage) ? BOSS_MAX_HP : MONSTERS_PER_STAGE);
@@ -114,27 +132,9 @@ function loadImagePromise(src) {
   });
 }
 
-function sliceGridFrames(img, cols, rows, maxFrames, { trim = true } = {}) {
+function sliceGridFrames(img, cols, rows, maxFrames) {
   const sw = img.naturalWidth || img.width;
   const sh = img.naturalHeight || img.height;
-  const off = document.createElement("canvas");
-  off.width = sw;
-  off.height = sh;
-  const octx = off.getContext("2d");
-  octx.drawImage(img, 0, 0);
-
-  let data = null;
-  try {
-    const imgData = octx.getImageData(0, 0, sw, sh);
-    data = imgData.data;
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i] > 240 && data[i + 1] > 240 && data[i + 2] > 240) data[i + 3] = 0;
-    }
-    octx.putImageData(imgData, 0, 0);
-  } catch (_) {
-    data = null;
-  }
-
   const cellW = sw / cols;
   const cellH = sh / rows;
   const frames = [];
@@ -142,37 +142,17 @@ function sliceGridFrames(img, cols, rows, maxFrames, { trim = true } = {}) {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       if (frames.length >= maxFrames) break;
-      const sx = Math.floor(c * cellW);
-      const sy = Math.floor(r * cellH);
-      const cw = Math.floor((c + 1) * cellW) - sx;
-      const ch = Math.floor((r + 1) * cellH) - sy;
-
-      let minX = 0, maxX = cw - 1, minY = 0, maxY = ch - 1;
-      if (trim && data) {
-        minX = cw; maxX = -1; minY = ch; maxY = -1;
-        for (let y = 0; y < ch; y++) {
-          for (let x = 0; x < cw; x++) {
-            const p = ((sy + y) * sw + (sx + x)) * 4;
-            if (data[p + 3] > 25) {
-              if (x < minX) minX = x;
-              if (x > maxX) maxX = x;
-              if (y < minY) minY = y;
-              if (y > maxY) maxY = y;
-            }
-          }
-        }
-      }
+      const sx = Math.round(c * cellW);
+      const sy = Math.round(r * cellH);
+      const cw = Math.max(1, Math.round((c + 1) * cellW) - sx);
+      const ch = Math.max(1, Math.round((r + 1) * cellH) - sy);
 
       const frame = document.createElement("canvas");
-      if (trim && maxX >= minX && maxY >= minY) {
-        frame.width = maxX - minX + 1;
-        frame.height = maxY - minY + 1;
-        frame.getContext("2d").drawImage(off, sx + minX, sy + minY, frame.width, frame.height, 0, 0, frame.width, frame.height);
-      } else {
-        frame.width = cw;
-        frame.height = ch;
-        frame.getContext("2d").drawImage(off, sx, sy, cw, ch, 0, 0, cw, ch);
-      }
+      frame.width = cw;
+      frame.height = ch;
+      const fctx = frame.getContext("2d");
+      fctx.imageSmoothingEnabled = false;
+      fctx.drawImage(img, sx, sy, cw, ch, 0, 0, cw, ch);
       frames.push(frame);
     }
   }
@@ -180,38 +160,34 @@ function sliceGridFrames(img, cols, rows, maxFrames, { trim = true } = {}) {
 }
 
 function hasMissingAssets() {
-  const kMissing = ASSET_PATHS.knight.some((_, i) => !loadedSheets.knight[i]?.length);
-  const pMissing = ASSET_PATHS.princess.some((_, i) => !loadedSheets.princess[i]?.length);
-  const mMissing = ASSET_PATHS.monsters.some((_, i) => !loadedSheets.monsters[i]?.length);
-  const bMissing = !loadedSheets.boss?.length;
-  return kMissing || pMissing || mMissing || bMissing;
+  return (
+    ASSET_PATHS.knight.some((_, i) => !loadedSheets.knight[i]?.length) ||
+    ASSET_PATHS.princess.some((_, i) => !loadedSheets.princess[i]?.length) ||
+    ASSET_PATHS.monsters.some((_, i) => !loadedSheets.monsters[i]?.length) ||
+    !loadedSheets.boss?.length
+  );
 }
 
 async function loadOneHeroSlot(role, idx, force = false) {
   if (!force && loadedSheets[role][idx]?.length) return;
   const spec = ASSET_PATHS[role][idx];
-  const src = typeof spec === "string" ? spec : spec.src;
-  const img = await loadImagePromise(src);
-  if (!img) return;
-  loadedSheets[role][idx] = role === "knight"
-    ? sliceGridFrames(img, 4, 4, 16, { trim: false })
-    : sliceGridFrames(img, spec.cols, spec.rows, spec.count, { trim: false });
+  if (!spec) return;
+  const img = await loadImagePromise(typeof spec === "string" ? spec : spec.src);
+  if (img) loadedSheets[role][idx] = sliceGridFrames(img, spec.cols || 5, spec.rows || 4, spec.count || 20);
 }
 
 async function loadOneMonsterSlot(idx, force = false) {
   if (!force && loadedSheets.monsters[idx]?.length) return;
   const cfg = ASSET_PATHS.monsters[idx];
   const img = await loadImagePromise(cfg.src);
-  if (!img) return;
-  loadedSheets.monsters[idx] = sliceGridFrames(img, cfg.cols, cfg.rows, cfg.count, { trim: false });
+  if (img) loadedSheets.monsters[idx] = sliceGridFrames(img, cfg.cols, cfg.rows, cfg.count);
 }
 
 async function loadBossSlot(force = false) {
   if (!force && loadedSheets.boss?.length) return;
   const cfg = ASSET_PATHS.boss;
   const img = await loadImagePromise(cfg.src);
-  if (!img) return;
-  loadedSheets.boss = sliceGridFrames(img, cfg.cols, cfg.rows, cfg.count, { trim: false });
+  if (img) loadedSheets.boss = sliceGridFrames(img, cfg.cols, cfg.rows, cfg.count);
 }
 
 async function preloadBattleAssets(force = false, priorityHero = "knight", priorityStage = 1) {
@@ -219,32 +195,26 @@ async function preloadBattleAssets(force = false, priorityHero = "knight", prior
 
   assetLoadPromise = (async () => {
     const stageIdx = Math.max(0, Math.min(ASSET_PATHS.monsters.length - 1, priorityStage - 1));
+    const priorityHeroIdx = Math.max(0, Math.min(ASSET_PATHS[priorityHero].length - 1, priorityStage - 1));
     await Promise.all([
       loadOneHeroSlot("knight", 0, force),
       loadOneHeroSlot("princess", 0, force),
-      loadOneHeroSlot(priorityHero, Math.min(ASSET_PATHS[priorityHero].length - 1, priorityStage - 1), force),
+      loadOneHeroSlot(priorityHero, priorityHeroIdx, force),
       priorityStage === BOSS_STAGE ? loadBossSlot(force) : loadOneMonsterSlot(stageIdx, force),
     ]);
 
     const restTasks = [() => loadBossSlot(force)];
     for (let i = 0; i < ASSET_PATHS.knight.length; i++) {
-      if (!(priorityHero === "knight" && i === priorityStage - 1)) restTasks.push(() => loadOneHeroSlot("knight", i, force));
-      if (!(priorityHero === "princess" && i === priorityStage - 1)) restTasks.push(() => loadOneHeroSlot("princess", i, force));
+      if (!(priorityHero === "knight" && i === priorityHeroIdx)) restTasks.push(() => loadOneHeroSlot("knight", i, force));
+    }
+    for (let i = 0; i < ASSET_PATHS.princess.length; i++) {
+      if (!(priorityHero === "princess" && i === priorityHeroIdx)) restTasks.push(() => loadOneHeroSlot("princess", i, force));
     }
     for (let i = 0; i < ASSET_PATHS.monsters.length; i++) {
       if (priorityStage === BOSS_STAGE || i !== stageIdx) restTasks.push(() => loadOneMonsterSlot(i, force));
     }
     for (let i = 0; i < restTasks.length; i += 3) {
       await Promise.all(restTasks.slice(i, i + 3).map((fn) => fn()));
-    }
-
-    if (hasMissingAssets() && assetRetryCount < 2 && !assetRetryTimer) {
-      assetRetryCount += 1;
-      assetRetryTimer = setTimeout(() => {
-        assetRetryTimer = null;
-        assetLoadPromise = null;
-        preloadBattleAssets(true, selectedHero, currentStage);
-      }, 2500);
     }
   })().finally(() => {
     assetLoadPromise = null;
@@ -257,7 +227,8 @@ preloadBattleAssets(false, "knight", 1);
 function getHeroFramesSafe(role, tierIdx) {
   const list = loadedSheets[role];
   if (!list || list.length === 0) return null;
-  for (let i = tierIdx; i >= 0; i--) {
+  const clampedIdx = Math.max(0, Math.min(list.length - 1, tierIdx));
+  for (let i = clampedIdx; i >= 0; i--) {
     if (list[i]?.length > 0) return list[i];
   }
   return list.find((f) => f?.length > 0) || null;
@@ -286,67 +257,46 @@ function pickHeroFrame(role, tierIdx, motion, frame, tick) {
     return frames[idleMap[Math.floor(tick / 10) % idleMap.length] % frames.length];
   }
 
-  // 전사 모션 프레임:
-  // - thrust_dash: 기 모으는 자세(12) -> 찌르기 돌진 자세(14, 15)를 길게 유지
-  // - jump_slam: 도약(12, 13) -> 최정점 체공(14) -> 순간 수직 내려찍기(15)
-  const maps = {
-    run: [4, 5, 6, 7, 5, 4],
-    h_slash: [4, 5, 6, 7, 14, 7, 5],
-    v_slash: [4, 6, 7, 14, 15, 7, 6],
-    thrust_dash: [12, 12, 14, 15, 15, 15, 7, 4],
-    shield_bash: [4, 12, 6, 7, 4],
-    magic_cast: [4, 6, 7],
-    magic_skill: [4, 6, 7],
-    jump_slam: [12, 13, 14, 14, 15, 15, 7, 4],
-    timeout_pose: [10, 11],
-  };
-  if (motion === "victory" || motion === "evolved_pose") return frames[15 % frames.length];
-  if (motion && maps[motion]) {
-    const map = maps[motion];
-    const idx = motion === "run" || motion === "timeout_pose" ? Math.floor(tick / 9) : frame;
-    return frames[map[idx % map.length] % frames.length];
+  if (motion === "victory" || motion === "evolved_pose") {
+    const winMap = [4, 9];
+    return frames[winMap[Math.floor(tick / 12) % winMap.length] % frames.length];
   }
-  return frames[Math.floor(tick / 10) % 4];
+  if (motion === "hit") return frames[14 % frames.length];
+  if (motion === "timeout_pose") {
+    const timeoutMap = [7, 8];
+    return frames[timeoutMap[Math.floor(tick / 14) % timeoutMap.length] % frames.length];
+  }
+  if (motion === "run") {
+    const runMap = [2, 3];
+    return frames[runMap[Math.floor(tick / 7) % runMap.length] % frames.length];
+  }
+  if (motion === "back_jump_return") return frames[Math.min(frames.length - 1, 19)];
+  if (motion === "basic_attack") {
+    const atkMap = [5, 6];
+    return frames[atkMap[frame % atkMap.length] % frames.length];
+  }
+  if (motion === "thrust_dash") {
+    const dashMap = [10, 11, 12, 13, 19];
+    return frames[dashMap[frame % dashMap.length] % frames.length];
+  }
+  if (motion === "jump_slam") {
+    const slamMap = [10, 15, 16, 17, 18, 19];
+    return frames[slamMap[frame % slamMap.length] % frames.length];
+  }
+
+  const idleMap = [0, 1];
+  return frames[idleMap[Math.floor(tick / 11) % idleMap.length] % frames.length];
 }
 
-function drawOutlinedSprite(ctx, sprite, dx, dy, dw, dh, shadeAmount, alpha, isHit) {
-  const w = Math.max(1, dw);
-  const h = Math.max(1, dh);
-
-  ensureCanvasSize(shadeCanvas, w, h);
-  shadeCtx.clearRect(0, 0, w, h);
-  shadeCtx.imageSmoothingEnabled = false;
-  shadeCtx.drawImage(sprite, 0, 0, w, h);
-
-  const clampedShade = Math.max(0, Math.min(0.65, shadeAmount));
-  if (clampedShade > 0) {
-    shadeCtx.globalCompositeOperation = "source-atop";
-    shadeCtx.fillStyle = `rgba(8, 12, 24, ${clampedShade})`;
-    shadeCtx.fillRect(0, 0, w, h);
-    shadeCtx.globalCompositeOperation = "source-over";
-  }
-
-  ensureCanvasSize(outlineCanvas, w + 2, h + 2);
-  outlineCtx.clearRect(0, 0, w + 2, h + 2);
-  outlineCtx.imageSmoothingEnabled = false;
-  for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    outlineCtx.drawImage(shadeCanvas, 1 + ox, 1 + oy, w, h);
-  }
-  outlineCtx.globalCompositeOperation = "source-in";
-  outlineCtx.fillStyle = isHit ? `rgba(255, 250, 210, ${OUTLINE_ALPHA})` : `rgba(8, 10, 18, ${OUTLINE_ALPHA})`;
-  outlineCtx.fillRect(0, 0, w + 2, h + 2);
-  outlineCtx.globalCompositeOperation = "destination-out";
-  outlineCtx.drawImage(shadeCanvas, 1, 1, w, h);
-  outlineCtx.globalCompositeOperation = "source-over";
-
+function drawCleanSprite(ctx, sprite, dx, dy, dw, dh, alpha = 1, isHit = false) {
   ctx.save();
+  ctx.imageSmoothingEnabled = false;
   ctx.globalAlpha = alpha;
-  ctx.drawImage(outlineCanvas, dx - 1, dy - 1);
-  ctx.drawImage(shadeCanvas, dx, dy);
+  ctx.drawImage(sprite, Math.round(dx), Math.round(dy), Math.max(1, Math.round(dw)), Math.max(1, Math.round(dh)));
   if (isHit) {
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.5;
-    ctx.drawImage(sprite, dx, dy, w, h);
+    ctx.globalAlpha = 0.45 * alpha;
+    ctx.drawImage(sprite, Math.round(dx), Math.round(dy), Math.max(1, Math.round(dw)), Math.max(1, Math.round(dh)));
   }
   ctx.restore();
 }
@@ -370,7 +320,7 @@ function drawPixelHeroFallback(ctx, role, tierIdx, anchorX, groundY, targetH, al
   ctx.restore();
 }
 
-function drawHeroFromAsset(ctx, role, tierIdx, anchorX, groundY, targetH, motion, frame, tick, alpha = 1, shadeAmount = 0) {
+function drawHeroFromAsset(ctx, role, tierIdx, anchorX, groundY, targetH, motion, frame, tick, alpha = 1) {
   const sprite = pickHeroFrame(role, tierIdx, motion, frame, tick);
   if (!sprite) {
     drawPixelHeroFallback(ctx, role, tierIdx, anchorX, groundY, targetH, alpha);
@@ -381,22 +331,21 @@ function drawHeroFromAsset(ctx, role, tierIdx, anchorX, groundY, targetH, motion
   const dh = Math.round(sprite.height * scale);
   const dx = Math.round(anchorX - dw * 0.5);
   const dy = Math.round(groundY - dh + Math.round(dh * 0.04));
-  drawOutlinedSprite(ctx, sprite, dx, dy, dw, dh, shadeAmount, alpha, false);
+  drawCleanSprite(ctx, sprite, dx, dy, dw, dh, alpha, false);
   return true;
 }
 
-function drawMonsterFromAsset(ctx, stageIdx, anchorX, baselineY, targetH, state, alpha = 1) {
+function drawMonsterFromAsset(ctx, stageIdx, anchorX, baselineY, state, alpha = 1) {
   const frames = loadedSheets.monsters?.[stageIdx];
   if (!frames || frames.length === 0) return false;
   const sprite = state.isHit
     ? frames[frames.length - 1]
     : frames[Math.floor(state.tick / 12) % Math.min(2, frames.length)];
-  const cfg = ASSET_PATHS.monsters[stageIdx] || { drawH: 40, yOffset: 0, anchorMode: "ground" };
+  const cfg = ASSET_PATHS.monsters[stageIdx] || { drawH: 60, yOffset: 0, anchorMode: "ground" };
 
   const safeSpriteH = Math.max(12, sprite.height || 12);
   const sizeScale = Math.max(0.5, Math.min(1.35, state.sizeScale ?? 1));
-  const baseH = cfg.drawH * sizeScale;
-  const scale = baseH / safeSpriteH;
+  const scale = (cfg.drawH * sizeScale) / safeSpriteH;
 
   const dw = Math.max(1, Math.round(sprite.width * scale));
   const dh = Math.max(1, Math.round(sprite.height * scale));
@@ -404,7 +353,7 @@ function drawMonsterFromAsset(ctx, stageIdx, anchorX, baselineY, targetH, state,
   const dy = cfg.anchorMode === "waist"
     ? Math.round(baselineY - dh * 0.5 + (cfg.yOffset ?? 0))
     : Math.round(baselineY - dh + (cfg.yOffset ?? 0));
-  drawOutlinedSprite(ctx, sprite, dx, dy, dw, dh, state.shadeAmount ?? 0, alpha, state.isHit);
+  drawCleanSprite(ctx, sprite, dx, dy, dw, dh, alpha, state.isHit);
   return true;
 }
 
@@ -416,20 +365,14 @@ function drawBossDragon(ctx, anchorX, baselineY, state, alpha = 1) {
 
   let sprite = null;
   if (frames?.length) {
-    if (state.mode === "dying") {
-      sprite = frames[Math.min(frames.length - 1, 8)];
-    } else if (state.mode === "hit") {
-      const hitIdx = 6 + (Math.floor(state.tick / 6) % 3);
-      sprite = frames[Math.min(frames.length - 1, hitIdx)];
-    } else if (state.mode === "attack") {
-      sprite = frames[Math.min(frames.length - 1, 3 + (state.attackFrame % 3))];
-    } else {
-      sprite = frames[Math.floor(state.tick / 10) % 3];
-    }
+    if (state.mode === "dying") sprite = frames[Math.min(frames.length - 1, 8)];
+    else if (state.mode === "hit") sprite = frames[Math.min(frames.length - 1, 6 + (Math.floor(state.tick / 6) % 3))];
+    else if (state.mode === "attack") sprite = frames[Math.min(frames.length - 1, 3 + (state.attackFrame % 3))];
+    else sprite = frames[Math.floor(state.tick / 10) % 3];
   }
 
   if (!sprite) {
-    drawPixelMonster(ctx, 5, anchorX, baselineY, 2.2, state.isHit, alpha, 0);
+    drawPixelMonster(ctx, 5, anchorX, baselineY, 3.2, state.isHit, alpha);
     return;
   }
 
@@ -437,10 +380,10 @@ function drawBossDragon(ctx, anchorX, baselineY, state, alpha = 1) {
   const dh = Math.max(1, Math.round(sprite.height * scale));
   const dx = Math.round(anchorX - dw * 0.5);
   const dy = Math.round(baselineY - dh + (cfg.yOffset ?? 0));
-  drawOutlinedSprite(ctx, sprite, dx, dy, dw, dh, 0, alpha, state.isHit);
+  drawCleanSprite(ctx, sprite, dx, dy, dw, dh, alpha, state.isHit);
 }
 
-function drawPixelMonster(ctx, stageIdx, anchorX, groundY, scale, hitFlash, alpha = 1, shadeAmount = 0) {
+function drawPixelMonster(ctx, stageIdx, anchorX, groundY, scale, hitFlash, alpha = 1) {
   const pal = MONSTER_PALETTES[stageIdx % MONSTER_PALETTES.length];
   const w = Math.round(18 * scale);
   const h = Math.round(16 * scale);
@@ -449,15 +392,11 @@ function drawPixelMonster(ctx, stageIdx, anchorX, groundY, scale, hitFlash, alph
 
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.strokeStyle = `rgba(8, 10, 18, ${OUTLINE_ALPHA})`;
+  ctx.strokeStyle = "rgba(8, 10, 18, 0.75)";
   ctx.lineWidth = 1;
   ctx.strokeRect(px - 0.5, py - 0.5, w + 1, h + 1);
   ctx.fillStyle = hitFlash ? "#ffffff" : pal.body;
   ctx.fillRect(px, py, w, h);
-  if (shadeAmount > 0) {
-    ctx.fillStyle = `rgba(8, 12, 24, ${Math.min(0.65, shadeAmount)})`;
-    ctx.fillRect(px, py, w, h);
-  }
   ctx.fillStyle = pal.eye;
   const ew = Math.max(2, Math.round(3 * scale));
   ctx.fillRect(px + Math.round(w * 0.22), py + Math.round(h * 0.36), ew, ew);
@@ -505,24 +444,23 @@ function drawMountainLayer(ctx, width, baseY, scrollOffset, peakW, peakH, color,
   }
 }
 
-function drawMagicMissile(ctx, m, tick) {
+function drawMagicMissile(ctx, m) {
   const headX = Math.round(m.x);
   const headY = Math.round(m.y);
   const frameStep = (m.frameCount ?? 0) % 4;
 
   for (let t = 3; t >= 1; t--) {
-    const gx = Math.round(headX - t * 6.5);
-    const gy = Math.round(headY - (m.vy || 0) * t * 1.4);
+    const gx = Math.round(headX - t * 9.5);
+    const gy = Math.round(headY - (m.vy || 0) * t * 2.1);
     ctx.fillStyle = t === 1 ? "rgba(56, 189, 248, 0.55)" : "rgba(2, 132, 199, 0.35)";
     ctx.beginPath();
-    ctx.arc(gx, gy, Math.max(1.8, 4.2 - t * 0.8), 0, Math.PI * 2);
+    ctx.arc(gx, gy, Math.max(2.5, 6.2 - t * 1.2), 0, Math.PI * 2);
     ctx.fill();
   }
 
-  const r1 = 5.4 + (frameStep === 1 ? 0.4 : 0);
+  const r1 = 8 + (frameStep === 1 ? 0.6 : 0);
   const r2 = r1 * 0.75;
   const r3 = r2 * 0.75;
-
   const x2 = headX - (r1 * 0.5 + r2 * 0.5);
   const x3 = x2 - (r2 * 0.5 + r3 * 0.5);
 
@@ -535,7 +473,7 @@ function drawMagicMissile(ctx, m, tick) {
   for (const orb of orbs) {
     ctx.fillStyle = orb.outer;
     ctx.beginPath();
-    ctx.arc(orb.x, orb.y, orb.r + 1.1, 0, Math.PI * 2);
+    ctx.arc(orb.x, orb.y, orb.r + 1.5, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = orb.mid;
@@ -545,17 +483,17 @@ function drawMagicMissile(ctx, m, tick) {
 
     ctx.fillStyle = orb.core;
     ctx.beginPath();
-    ctx.arc(orb.x + orb.r * 0.2, orb.y - orb.r * 0.15, Math.max(1.2, orb.r * 0.42), 0, Math.PI * 2);
+    ctx.arc(orb.x + orb.r * 0.2, orb.y - orb.r * 0.15, Math.max(1.8, orb.r * 0.42), 0, Math.PI * 2);
     ctx.fill();
   }
 }
 
-function drawPixelFireball(ctx, m, tick) {
+function drawPixelFireball(ctx, m) {
   const isMega = m.kind === "big_fire" || m.kind === "boss_fire";
   const x = Math.round(m.x);
   const y = Math.round(m.y);
   const frameStep = (m.frameCount ?? 0) % 4;
-  const r = (isMega ? 11.5 : 8.5) + (frameStep % 2 === 0 ? 1.2 : -0.6);
+  const r = (isMega ? 17 : 12.5) + (frameStep % 2 === 0 ? 1.8 : -0.9);
   const angle = Math.atan2(m.targetY - m.startY, m.targetX - m.startX);
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
@@ -563,7 +501,7 @@ function drawPixelFireball(ctx, m, tick) {
   for (let i = 1; i <= (isMega ? 7 : 6); i++) {
     ctx.fillStyle = i % 3 === 0 ? "#991b1b" : i % 2 === 0 ? "#dc2626" : "#f97316";
     ctx.beginPath();
-    ctx.arc(Math.round(x - cos * i * 6.2), Math.round(y - sin * i * 6.2), Math.max(2.5, Math.round(r * (0.68 - i * 0.05))), 0, Math.PI * 2);
+    ctx.arc(Math.round(x - cos * i * 9), Math.round(y - sin * i * 9), Math.max(3.5, Math.round(r * (0.68 - i * 0.05))), 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.fillStyle = isMega ? "#fb923c" : "#f97316";
@@ -572,11 +510,11 @@ function drawPixelFireball(ctx, m, tick) {
   ctx.fill();
   ctx.fillStyle = "#fde047";
   ctx.beginPath();
-  ctx.arc(x + cos * 1.5, y + sin * 1.5, Math.max(3, r * 0.65), 0, Math.PI * 2);
+  ctx.arc(x + cos * 2, y + sin * 2, Math.max(4, r * 0.65), 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#fffbeb";
   ctx.beginPath();
-  ctx.arc(x + cos * 2.5, y + sin * 2.5, Math.max(2, r * 0.35), 0, Math.PI * 2);
+  ctx.arc(x + cos * 3.5, y + sin * 3.5, Math.max(3, r * 0.35), 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -593,93 +531,79 @@ function drawPixelMeteor(ctx, m, tick) {
 
   ctx.fillStyle = "rgba(249, 115, 22, 0.28)";
   ctx.beginPath();
-  ctx.arc(x, y, 24 + Math.sin(tick * 0.9) * 3, 0, Math.PI * 2);
+  ctx.arc(x, y, 36 + Math.sin(tick * 0.9) * 4, 0, Math.PI * 2);
   ctx.fill();
 
   for (let i = 8; i >= 1; i--) {
-    const dist = i * 6.5;
+    const dist = i * 9.5;
     const tx = x - ux * dist;
     const ty = y - uy * dist;
-    const sideWave = Math.sin(tick * 0.85 + i * 1.2) * (2.5 + i * 0.45);
+    const sideWave = Math.sin(tick * 0.85 + i * 1.2) * (3.5 + i * 0.6);
     ctx.fillStyle = i % 3 === 0 ? "#991b1b" : i % 2 === 0 ? "#dc2626" : "#f97316";
     ctx.beginPath();
-    ctx.arc(Math.round(tx + nx * sideWave), Math.round(ty + ny * sideWave), Math.max(3.5, 17 - i * 1.6), 0, Math.PI * 2);
+    ctx.arc(Math.round(tx + nx * sideWave), Math.round(ty + ny * sideWave), Math.max(5, 25 - i * 2.4), 0, Math.PI * 2);
     ctx.fill();
 
     const fragSide = i % 2 === 0 ? 1 : -1;
-    const fx = tx + nx * fragSide * (7 + i * 1.1);
-    const fy = ty + ny * fragSide * (7 + i * 1.1);
+    const fx = tx + nx * fragSide * (10 + i * 1.5);
+    const fy = ty + ny * fragSide * (10 + i * 1.5);
     ctx.fillStyle = i % 2 === 0 ? "#fde047" : "#fb923c";
-    ctx.fillRect(Math.round(fx), Math.round(fy), 3, 3);
+    ctx.fillRect(Math.round(fx), Math.round(fy), 4, 4);
   }
 
   ctx.fillStyle = "#ea580c";
   ctx.beginPath();
-  ctx.arc(x, y, 19.5 + Math.sin(tick * 0.75) * 2.2, 0, Math.PI * 2);
+  ctx.arc(x, y, 29 + Math.sin(tick * 0.75) * 3, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = "#facc15";
   ctx.beginPath();
-  ctx.arc(x + ux * 1.5, y + uy * 1.5, 15, 0, Math.PI * 2);
+  ctx.arc(x + ux * 2, y + uy * 2, 22, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = "#291408";
   ctx.beginPath();
-  ctx.arc(x + ux * 2.5, y + uy * 2.5, 11.5, 0, Math.PI * 2);
+  ctx.arc(x + ux * 3.5, y + uy * 3.5, 17, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = "#fb923c";
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(x - 4, y - 5);
-  ctx.lineTo(x + 2, y);
-  ctx.lineTo(x + 7, y - 2);
-  ctx.moveTo(x - 2, y + 6);
-  ctx.lineTo(x + 3, y + 1);
-  ctx.lineTo(x + 8, y + 5);
+  ctx.moveTo(x - 6, y - 7);
+  ctx.lineTo(x + 3, y);
+  ctx.lineTo(x + 10, y - 3);
+  ctx.moveTo(x - 3, y + 9);
+  ctx.lineTo(x + 4, y + 1.5);
+  ctx.lineTo(x + 12, y + 7);
   ctx.stroke();
 
   ctx.fillStyle = "#451a03";
   ctx.beginPath();
-  ctx.arc(x - 3, y - 2, 2.5, 0, Math.PI * 2);
-  ctx.arc(x + 4, y + 3, 2.2, 0, Math.PI * 2);
+  ctx.arc(x - 4.5, y - 3, 3.5, 0, Math.PI * 2);
+  ctx.arc(x + 6, y + 4.5, 3.2, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = "#fffbeb";
   ctx.beginPath();
-  ctx.arc(x + ux * 3.5, y + uy * 3.5, 3.2, 0, Math.PI * 2);
+  ctx.arc(x + ux * 5, y + uy * 5, 4.8, 0, Math.PI * 2);
   ctx.fill();
 }
 
 function spawnSparks(px, py, colors, count = 26, speedBoost = 1) {
   for (let i = 0; i < count; i++) {
     const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
-    const spd = (1.4 + Math.random() * 4.1) * speedBoost;
+    const spd = (1.8 + Math.random() * 5.2) * speedBoost;
     sparks.push({
       x: px, y: py,
       vx: Math.cos(ang) * spd,
-      vy: Math.sin(ang) * spd - 1.3 * speedBoost,
-      size: Math.random() > 0.3 ? 4 : 2,
+      vy: Math.sin(ang) * spd - 1.6 * speedBoost,
+      size: Math.random() > 0.3 ? 5 : 3,
       color: colors[Math.floor(Math.random() * colors.length)],
       life: 1,
       decay: 0.016 + Math.random() * 0.014,
     });
   }
 }
-
-let selectedHero = "knight", selectedLevel = 1, currentStage = 1, questionIndex = 1;
-let stageQuestions = [], monsterAlive = [], monsterLayout = [], monsterOverridePos = {};
-let bossHp = BOSS_MAX_HP, bossAnimMode = "walk", bossAttackFrame = 0, bossFadeAlpha = 1;
-let bossDefeatStartMs = 0, bossVictoryStartMs = 0, bossDopamineTimerMs = 0;
-let currentQuestionText = "", currentAnswer = 0, userInput = "", comboCount = 0, attackCycleIndex = 0;
-let timeLeft = STAGE_TIME_LIMIT, timerId = null, isAnimating = false, isPaused = false, wasPausedBeforeConfirm = false;
-let gameState = "title";
-let resultHeroType = "knight", resultTierIdx = 0, resultIsTimeout = false, resultAnimId = 0;
-let heroX = HERO_BASE_X, heroYOffset = 0, heroScale = 1, activeMotion = null, motionFrame = 0;
-let levelUpStartMs = 0, levelUpFlashAlpha = 0, levelUpBeamAlpha = 0, levelUpSparkTimer = 0, levelUpPendingAllClear = false;
-let monsterHitIndex = -1, monsterHitTimer = 0, scrollX = 0, animTick = 0, pixelW = 300;
-let sparks = [], effects = [], magicProjectiles = [];
-let skillPopupTimer = null, bannerTimer = null;
 
 const appEl = document.getElementById("app");
 const titleScreen = document.getElementById("title-screen");
@@ -781,34 +705,6 @@ function triggerStageBanner(stage) {
   }
 }
 
-function getSpriteBottomRatio(sprite) {
-  if (!sprite) return 1;
-  if (spriteBottomRatioCache.has(sprite)) {
-    return spriteBottomRatioCache.get(sprite);
-  }
-  let ratio = 1;
-  try {
-    const ctx = sprite.getContext("2d");
-    const { data } = ctx.getImageData(0, 0, sprite.width, sprite.height);
-    let maxY = -1;
-    for (let y = sprite.height - 1; y >= 0; y--) {
-      const rowOffset = y * sprite.width * 4;
-      for (let x = 0; x < sprite.width; x++) {
-        if (data[rowOffset + x * 4 + 3] > 20) {
-          maxY = y + 1;
-          break;
-        }
-      }
-      if (maxY !== -1) break;
-    }
-    if (maxY > 0) ratio = maxY / sprite.height;
-  } catch (_) {
-    ratio = 1;
-  }
-  spriteBottomRatioCache.set(sprite, ratio);
-  return ratio;
-}
-
 function renderHeroSelectionPreviews() {
   const canvases = document.querySelectorAll(".hero-preview-canvas");
   const size = 96;
@@ -823,32 +719,26 @@ function renderHeroSelectionPreviews() {
 
     const frames = loadedSheets[role]?.[0];
     if (!frames || frames.length === 0) {
-      const fallbackFootAdjust = role === "knight" ? 6 : 0;
       drawPixelHeroFallback(
         ctx,
         role,
         0,
         size * 0.5,
-        Math.min(size - 1, baselineY + fallbackFootAdjust),
+        Math.min(size - 1, baselineY + (role === "knight" ? 6 : 0)),
         role === "knight" ? 86 : 78,
         1
       );
       return;
     }
 
-    const runPair = role === "princess" ? [5, 6] : [0, 1];
-    const sprite = frames[runPair[Math.floor(animTick / 12) % runPair.length] % frames.length];
+    const idlePair = role === "princess" ? [5, 6] : [0, 1];
+    const sprite = frames[idlePair[Math.floor(animTick / 12) % idlePair.length] % frames.length];
     const heroBoost = role === "knight" ? 1.21 : 1.0;
     const scale = Math.min((size - 10) / sprite.height, (size - 8) / sprite.width) * heroBoost;
     const dw = Math.round(sprite.width * scale);
     const dh = Math.round(sprite.height * scale);
     const dx = Math.round((size - dw) * 0.5);
-
-    const bottomRatio = getSpriteBottomRatio(sprite);
-    const footOffset = Math.round(dh * bottomRatio);
-    const roleFootAdjust = role === "knight" ? 6 : 0;
-    const targetBaselineY = Math.min(size - 1, baselineY + roleFootAdjust);
-    const dy = Math.round(targetBaselineY - footOffset);
+    const dy = Math.round(Math.min(size - 1, baselineY + (role === "knight" ? 6 : 0)) - dh * 0.96);
 
     ctx.drawImage(sprite, dx, dy, dw, dh);
   });
@@ -870,12 +760,12 @@ function setPauseVisualState(paused) {
 
 function resizeBattleCanvas() {
   const rect = battleStage.getBoundingClientRect();
-  pixelW = Math.max(180, Math.round(PIXEL_H * (rect.width / Math.max(1, rect.height))));
+  pixelW = Math.max(240, Math.round(PIXEL_H * (rect.width / Math.max(1, rect.height))));
   ensureCanvasSize(battleCanvas, pixelW, PIXEL_H);
   battleCtx.imageSmoothingEnabled = false;
-  ensureCanvasSize(document.getElementById("title-canvas"), 160, 56);
+  ensureCanvasSize(document.getElementById("title-canvas"), 240, 84);
   titleCtx.imageSmoothingEnabled = false;
-  ensureCanvasSize(document.getElementById("result-canvas"), 140, 84);
+  ensureCanvasSize(document.getElementById("result-canvas"), 210, 126);
   resultCtx.imageSmoothingEnabled = false;
 }
 window.addEventListener("resize", resizeBattleCanvas);
@@ -889,15 +779,12 @@ function generateRandomMonsterLayout() {
     [orders[i], orders[j]] = [orders[j], orders[i]];
   }
   const denom = Math.max(1, MONSTERS_PER_STAGE - 1);
-  monsterLayout = orders.map((zOrder) => {
-    const depthRatio = zOrder / denom;
-    return {
-      dx: -Math.round(Math.random() * 55),
-      dyNorm: depthRatio,
-      zOrder,
-      fixedScale: 1,
-    };
-  });
+  monsterLayout = orders.map((zOrder) => ({
+    dx: -Math.round(Math.random() * 82),
+    dyNorm: zOrder / denom,
+    zOrder,
+    fixedScale: 1,
+  }));
 }
 
 function getTopLayerMonsterIndex() {
@@ -912,7 +799,7 @@ function getTopLayerMonsterIndex() {
 
 function getApproachOffset() {
   const elapsed = 1 - Math.max(0, Math.min(1, timeLeft / STAGE_TIME_LIMIT));
-  return Math.round(Math.pow(elapsed, 1.15) * Math.max(0, pixelW - 26 - (HERO_BASE_X + 38)));
+  return Math.round(Math.pow(elapsed, 1.15) * Math.max(0, pixelW - 39 - (HERO_BASE_X + 57)));
 }
 
 function getMonsterRangeScale(stageIdx) {
@@ -922,41 +809,41 @@ function getMonsterRangeScale(stageIdx) {
 }
 
 function getMonsterAnchor(mobIdx) {
-  const grassTopY = PIXEL_H - 22;
+  const grassTopY = PIXEL_H - 33;
   const stageIdx = Math.min(ASSET_PATHS.monsters.length - 1, currentStage - 1);
-  const bottomRange = Math.max(12, PIXEL_H - grassTopY - 4) * getMonsterRangeScale(stageIdx);
+  const bottomRange = Math.max(18, PIXEL_H - grassTopY - 6) * getMonsterRangeScale(stageIdx);
   const approachPx = getApproachOffset();
-  const layout = monsterLayout[mobIdx] || { dx: -mobIdx * 4, dyNorm: 0.5, zOrder: mobIdx, fixedScale: 1 };
-  const baseX = Math.min(pixelW - 14, Math.max(HERO_BASE_X + 38, pixelW - 26 - approachPx + layout.dx));
-  const baseY = grassTopY + 1 + layout.dyNorm * bottomRange;
+  const layout = monsterLayout[mobIdx] || { dx: -mobIdx * 6, dyNorm: 0.5, zOrder: mobIdx, fixedScale: 1 };
+  const baseX = Math.min(pixelW - 21, Math.max(HERO_BASE_X + 57, pixelW - 39 - approachPx + layout.dx));
+  const baseY = grassTopY + 1.5 + layout.dyNorm * bottomRange;
   const override = monsterOverridePos[mobIdx];
   return { x: override ? override.x : baseX, y: override ? override.y : baseY, baseX, baseY, layout };
 }
 
 function getBossAnchor() {
-  const grassLineY = PIXEL_H - 22 + Math.round(GRASS_THICKNESS * 0.65);
-  const bossX = Math.min(pixelW - 38, Math.max(HERO_BASE_X + 86, Math.round(pixelW * 0.63) + 20));
+  const grassLineY = PIXEL_H - 33 + Math.round(GRASS_THICKNESS * 0.65);
+  const bossX = Math.min(pixelW - 57, Math.max(HERO_BASE_X + 129, Math.round(pixelW * 0.63) + 30));
   return { x: bossX, y: grassLineY + (ASSET_PATHS.boss.footAdjust ?? 0) };
 }
 
 function getSwarmCenterAnchor() {
   if (isBossStage()) {
     const bossPos = getBossAnchor();
-    return { x: bossPos.x - 10, y: bossPos.y - 26, index: 0 };
+    return { x: bossPos.x - 15, y: bossPos.y - 39, index: 0 };
   }
   const topIdx = getTopLayerMonsterIndex();
   if (topIdx !== -1) {
     const pos = getMonsterAnchor(topIdx);
-    return { x: pos.x, y: pos.y - 10, index: topIdx };
+    return { x: pos.x, y: pos.y - 15, index: topIdx };
   }
-  const grassLineY = PIXEL_H - 22 + Math.round(GRASS_THICKNESS * 0.65);
-  return { x: Math.max(HERO_BASE_X + 38, pixelW - 26 - getApproachOffset()), y: grassLineY - 10, index: -1 };
+  const grassLineY = PIXEL_H - 33 + Math.round(GRASS_THICKNESS * 0.65);
+  return { x: Math.max(HERO_BASE_X + 57, pixelW - 39 - getApproachOffset()), y: grassLineY - 15, index: -1 };
 }
 
 function renderTitleShowcase() {
-  titleCtx.clearRect(0, 0, 160, 56);
+  titleCtx.clearRect(0, 0, 240, 84);
   titleCtx.fillStyle = "#0b1324";
-  titleCtx.fillRect(0, 0, 160, 56);
+  titleCtx.fillRect(0, 0, 240, 84);
   const symbols = [
     { ch: "+", color: "#fde047", bg: "#1e3a8a" },
     { ch: "−", color: "#38bdf8", bg: "#14532d" },
@@ -964,18 +851,18 @@ function renderTitleShowcase() {
     { ch: "÷", color: "#86efac", bg: "#7c2d12" },
   ];
   symbols.forEach((item, idx) => {
-    const x = 14 + idx * 35;
-    const y = Math.round(13 + Math.sin(animTick * 0.08 + idx * 1.3) * 3);
+    const x = 21 + idx * 52.5;
+    const y = Math.round(19.5 + Math.sin(animTick * 0.08 + idx * 1.3) * 4.5);
     titleCtx.fillStyle = item.bg;
-    titleCtx.fillRect(x, y, 26, 28);
+    titleCtx.fillRect(x, y, 39, 42);
     titleCtx.strokeStyle = item.color;
-    titleCtx.lineWidth = 1.5;
-    titleCtx.strokeRect(x + 1, y + 1, 24, 26);
+    titleCtx.lineWidth = 2;
+    titleCtx.strokeRect(x + 1.5, y + 1.5, 36, 39);
     titleCtx.fillStyle = item.color;
-    titleCtx.font = "900 18px sans-serif";
+    titleCtx.font = "900 27px sans-serif";
     titleCtx.textAlign = "center";
     titleCtx.textBaseline = "middle";
-    titleCtx.fillText(item.ch, x + 13, y + 15);
+    titleCtx.fillText(item.ch, x + 19.5, y + 22.5);
   });
 }
 
@@ -988,19 +875,19 @@ function stopResultLoop() {
 
 function renderResultFrame() {
   const theme = WORLD_THEMES[resultTierIdx % WORLD_THEMES.length];
-  resultCtx.clearRect(0, 0, 140, 84);
+  resultCtx.clearRect(0, 0, 210, 126);
   resultCtx.fillStyle = resultIsTimeout ? "#270c10" : theme.sky;
-  resultCtx.fillRect(0, 0, 140, 84);
+  resultCtx.fillRect(0, 0, 210, 126);
   resultCtx.fillStyle = theme.dirtDark;
-  resultCtx.fillRect(0, 72, 140, 12);
+  resultCtx.fillRect(0, 108, 210, 18);
   resultCtx.fillStyle = resultIsTimeout ? "#dc2626" : theme.grassTop;
-  resultCtx.fillRect(0, 62, 140, GRASS_THICKNESS);
+  resultCtx.fillRect(0, 93, 210, GRASS_THICKNESS);
 
-  const bobY = Math.round(Math.sin(animTick * 0.14) * 2.2);
   if (resultIsTimeout) {
-    drawHeroFromAsset(resultCtx, resultHeroType, resultTierIdx, 70, 68 + bobY, 63, "timeout_pose", Math.floor(animTick / 16), animTick);
+    drawHeroFromAsset(resultCtx, resultHeroType, resultTierIdx, 105, 102, 94.5, "timeout_pose", Math.floor(animTick / 16), animTick);
   } else {
-    drawHeroFromAsset(resultCtx, resultHeroType, resultTierIdx, 70, 69 + bobY, 52, "evolved_pose", Math.floor(animTick / 14), animTick);
+    const bobY = Math.round(Math.sin(animTick * 0.14) * 3.3);
+    drawHeroFromAsset(resultCtx, resultHeroType, resultTierIdx, 105, 103.5 + bobY, 78, "evolved_pose", Math.floor(animTick / 14), animTick);
   }
 }
 
@@ -1022,6 +909,41 @@ function startResultLoop(heroType, tierIdx, isTimeout) {
   resultAnimId = requestAnimationFrame(tick);
 }
 
+function updateStageIntroRunFrame(now) {
+  if (!stageIntroActive) return;
+  if (gameState !== "playing" || activeMotion !== "run") {
+    stageIntroActive = false;
+    return;
+  }
+  if (isPaused) {
+    stageIntroLastNowMs = now;
+    heroX = Math.max(-42, Math.min(HERO_BASE_X, heroX));
+    heroYOffset = 0;
+    activeMotion = "run";
+    return;
+  }
+
+  if (stageIntroLastNowMs > 0) {
+    stageIntroPausedElapsedMs += Math.max(0, now - stageIntroLastNowMs);
+  }
+  stageIntroLastNowMs = now;
+
+  const startX = -42;
+  const p = Math.min(1, stageIntroPausedElapsedMs / STAGE_INTRO_DURATION_MS);
+  const easedP = 1 - Math.pow(1 - p, 1.15);
+  heroX = startX + (HERO_BASE_X - startX) * easedP;
+  heroYOffset = 0;
+  activeMotion = "run";
+
+  if (p >= 1) {
+    stageIntroActive = false;
+    heroX = HERO_BASE_X;
+    heroYOffset = 0;
+    activeMotion = null;
+    motionFrame = 0;
+  }
+}
+
 function updateLevelUpCutsceneFrame(now) {
   const elapsed = now - levelUpStartMs;
   const p = Math.min(1, elapsed / LEVELUP_DURATION_MS);
@@ -1033,11 +955,13 @@ function updateLevelUpCutsceneFrame(now) {
   if (p < 0.22) {
     const k = p / 0.22;
     heroX = HERO_BASE_X + (centerX - HERO_BASE_X) * k;
-    heroYOffset = -Math.sin(k * Math.PI) * 6;
+    heroYOffset = 0;
     activeMotion = "run";
   } else if (p < 0.52) {
     const k = (p - 0.22) / 0.3;
-    heroX = centerX; heroScale = 1.06;
+    heroX = centerX;
+    heroYOffset = 0;
+    heroScale = 1.06;
     activeMotion = selectedHero === "princess" ? "idle" : "victory";
     levelUpBeamAlpha = Math.sin(k * Math.PI) * 0.55;
     levelUpFlashAlpha = Math.sin(k * Math.PI * 5) > 0.75 ? 0.22 : 0;
@@ -1048,7 +972,9 @@ function updateLevelUpCutsceneFrame(now) {
     }
   } else if (p < 0.96) {
     const k = (p - 0.52) / 0.44;
-    heroX = centerX; heroScale = 1.08 + Math.sin(k * Math.PI) * 0.06;
+    heroX = centerX;
+    heroYOffset = 0;
+    heroScale = 1.08 + Math.sin(k * Math.PI) * 0.06;
     activeMotion = "evolved_pose";
     levelUpBeamAlpha = 0.35 + Math.sin(k * Math.PI * 6) * 0.15;
     levelUpFlashAlpha = Math.sin(k * Math.PI * 8) > 0.85 ? 0.16 : 0;
@@ -1058,12 +984,16 @@ function updateLevelUpCutsceneFrame(now) {
       triggerScreenShake();
     }
   } else {
-    heroX = centerX; heroScale = 1.08; activeMotion = "evolved_pose";
+    heroX = centerX;
+    heroYOffset = 0;
+    heroScale = 1.08;
+    activeMotion = "evolved_pose";
     levelUpBeamAlpha = levelUpFlashAlpha = 0;
   }
 
   if (elapsed >= LEVELUP_DURATION_MS && gameState === "levelup_cutscene") {
     gameState = "levelup_ready";
+    levelUpReadyStartMs = now;
     levelUpBeamAlpha = levelUpFlashAlpha = 0;
     heroGear.textContent = nextTier.title;
     nextStagePrompt.textContent = "TAP FOR NEXT STAGE";
@@ -1071,13 +1001,24 @@ function updateLevelUpCutsceneFrame(now) {
   }
 }
 
+function updateLevelUpReadyExitFrame(now) {
+  const centerX = Math.round(pixelW * 0.5);
+  const exitTargetX = pixelW + 54;
+  const exitDurationMs = 950;
+  const elapsed = Math.max(0, now - levelUpReadyStartMs);
+  const p = Math.min(1, elapsed / exitDurationMs);
+
+  heroX = centerX + (exitTargetX - centerX) * p;
+  heroYOffset = 0;
+  activeMotion = p < 1 ? "run" : null;
+}
+
 function emitBossDopamineBurst(x, y, aura, count = 18, speedBoost = 1.35) {
   spawnSparks(x, y, [aura, "#fde047", "#38bdf8", "#fb923c"], count, speedBoost);
-  effects.push({ type: "slam_ring", x, y: Math.min(PIXEL_H - 18, y + 10), r: 10, color: aura, life: 1.15 });
+  effects.push({ type: "slam_ring", x, y: Math.min(PIXEL_H - 27, y + 15), r: 15, color: aura, life: 1.15 });
   triggerScreenShake();
 }
 
-// 보스 격파 시: 1) 보스 페이드아웃 -> 2) 중앙 이동 -> 3) 중앙 도착 후 도파민 파티 펑펑 (화이트 플래시 미사용)
 function updateBossDefeatSequenceFrame(now) {
   const centerX = Math.round(pixelW * 0.5);
   const maxTierIdx = HERO_TIERS[selectedHero].length - 1;
@@ -1107,7 +1048,7 @@ function updateBossDefeatSequenceFrame(now) {
     const moveElapsed = now - bossVictoryStartMs;
     const moveP = Math.min(1, moveElapsed / BOSS_VICTORY_MOVE_MS);
     heroX = HERO_BASE_X + (centerX - HERO_BASE_X) * moveP;
-    heroYOffset = -Math.sin(moveP * Math.PI) * 5;
+    heroYOffset = 0;
     activeMotion = moveP < 1 ? "run" : "evolved_pose";
     heroScale = 1 + moveP * 0.08;
 
@@ -1142,7 +1083,7 @@ function stepLinearProjectile(m) {
   const dx = m.targetX - m.x;
   const dy = m.targetY - m.y;
   const dist = Math.hypot(dx, dy);
-  const step = m.stepDist ?? 12;
+  const step = m.stepDist ?? 18;
   m.frameCount = (m.frameCount ?? 0) + 1;
 
   if (dist <= step) {
@@ -1163,10 +1104,12 @@ function renderBattleLoop(now = performance.now()) {
     gameState === "boss_victory_move" ||
     gameState === "boss_all_clear_ready";
 
-  animTick += isCutscene ? 0.65 : 1;
+  animTick += 1;
   if (gameState === "start") renderHeroSelectionPreviews();
-  if (gameState === "playing" && !isPaused) scrollX = (scrollX + 0.65) % 4000;
+  if (gameState === "playing" && !isPaused) scrollX = (scrollX + 0.95) % 6000;
+  if (stageIntroActive) updateStageIntroRunFrame(now);
   if (gameState === "levelup_cutscene") updateLevelUpCutsceneFrame(now);
+  if (gameState === "levelup_ready") updateLevelUpReadyExitFrame(now);
   if (gameState === "boss_defeat_fade" || gameState === "boss_victory_move") updateBossDefeatSequenceFrame(now);
   if (monsterHitTimer > 0 && --monsterHitTimer === 0) monsterHitIndex = -1;
 
@@ -1179,28 +1122,28 @@ function renderBattleLoop(now = performance.now()) {
     : Math.min(maxTierIdx, currentStage - 1);
   const tier = HERO_TIERS[selectedHero][displayTierIdx];
 
-  const grassTopY = PIXEL_H - 22;
+  const grassTopY = PIXEL_H - 33;
   const grassBottomY = grassTopY + GRASS_THICKNESS;
   const heroGroundY = grassTopY + Math.round(GRASS_THICKNESS * 0.65);
-  const heroH = 54 * heroScale;
+  const heroH = 81 * heroScale;
   const heroWaistY = heroGroundY - heroH * 0.48;
 
   battleCtx.fillStyle = theme.sky;
   battleCtx.fillRect(0, 0, pixelW, grassTopY);
 
-  const cloudSpan = 96;
+  const cloudSpan = 144;
   const cloudScroll = scrollX * 0.28;
   const cloudOffset = ((cloudScroll % cloudSpan) + cloudSpan) % cloudSpan;
   for (let cx = -cloudSpan - cloudOffset, idx = 0; cx < pixelW + cloudSpan; cx += cloudSpan, idx++) {
-    const cy = 6 + (idx % 2) * 9;
-    const sc = idx % 2 === 0 ? 1 : 0.82;
+    const cy = 9 + (idx % 2) * 13.5;
+    const sc = (idx % 2 === 0 ? 1 : 0.82) * 1.5;
     drawPixelCloud(battleCtx, cx, cy, sc, theme.cloud, theme.cloudHi);
   }
 
-  drawMountainLayer(battleCtx, pixelW, grassTopY, scrollX * 0.14, 110, 26, theme.mtnFar, 1);
-  drawMountainLayer(battleCtx, pixelW, grassTopY, scrollX * 0.24, 78, 17, theme.mtnNear, 0);
+  drawMountainLayer(battleCtx, pixelW, grassTopY, scrollX * 0.14, 165, 39, theme.mtnFar, 1);
+  drawMountainLayer(battleCtx, pixelW, grassTopY, scrollX * 0.24, 117, 25.5, theme.mtnNear, 0);
 
-  const tileSize = 14;
+  const tileSize = 21;
   const offsetGround = Math.floor(scrollX % tileSize);
   for (let x = -tileSize - offsetGround; x < pixelW + tileSize; x += tileSize) {
     battleCtx.fillStyle = theme.dirt;
@@ -1237,7 +1180,7 @@ function renderBattleLoop(now = performance.now()) {
     const aliveIndices = monsterAlive.map((alive, idx) => (alive ? idx : -1)).filter((idx) => idx !== -1);
     const orderedIndices = [...aliveIndices].sort((a, b) => (monsterLayout[a]?.zOrder ?? a) - (monsterLayout[b]?.zOrder ?? b));
     const totalAlive = orderedIndices.length;
-    const bottomRange = Math.max(12, PIXEL_H - grassTopY - 4) * getMonsterRangeScale(mobIdxCfg);
+    const bottomRange = Math.max(18, PIXEL_H - grassTopY - 6) * getMonsterRangeScale(mobIdxCfg);
 
     for (let drawOrder = 0; drawOrder < totalAlive; drawOrder++) {
       const mobIdx = orderedIndices[drawOrder];
@@ -1245,20 +1188,19 @@ function renderBattleLoop(now = performance.now()) {
       const ratio = totalAlive > 1 ? rankFromTop / (totalAlive - 1) : 0;
 
       const pos = getMonsterAnchor(mobIdx);
-      const shadeAmount = Math.min(0.65, rankFromTop * 0.05);
       const layerScale = Math.max(0.5, 1 - rankFromTop * 0.02);
       const isImp = cfg.anchorMode === "waist";
 
-      const layerY = grassTopY + 1 + (1 - ratio) * bottomRange;
+      const layerY = grassTopY + 1.5 + (1 - ratio) * bottomRange;
       const baselineY = isImp
-        ? heroWaistY - 5 + (1 - ratio) * 14 + Math.sin(animTick * 0.1 + mobIdx * 1.1) * cfg.jitterY
+        ? heroWaistY - 7.5 + (1 - ratio) * 21 + Math.sin(animTick * 0.1 + mobIdx * 1.1) * cfg.jitterY
         : Math.round(layerY + (cfg.footAdjust ?? 0));
 
       const hitFlash = mobIdx === monsterHitIndex && monsterHitTimer > 0;
-      const alpha = isCutscene ? 0.08 : 0.96;
+      const alpha = isCutscene ? 0.08 : 0.98;
 
-      if (!drawMonsterFromAsset(battleCtx, mobIdxCfg, pos.x, baselineY, 16, { isHit: hitFlash, tick: animTick + mobIdx * 6, shadeAmount, sizeScale: layerScale }, alpha)) {
-        drawPixelMonster(battleCtx, mobIdxCfg, pos.x, baselineY, 1.15 * layerScale, hitFlash, alpha, shadeAmount);
+      if (!drawMonsterFromAsset(battleCtx, mobIdxCfg, pos.x, baselineY, { isHit: hitFlash, tick: animTick + mobIdx * 6, sizeScale: layerScale }, alpha)) {
+        drawPixelMonster(battleCtx, mobIdxCfg, pos.x, baselineY, 1.72 * layerScale, hitFlash, alpha);
       }
     }
   }
@@ -1270,32 +1212,30 @@ function renderBattleLoop(now = performance.now()) {
       battleCtx.save();
       battleCtx.globalAlpha = Math.min(0.45, levelUpBeamAlpha);
       battleCtx.fillStyle = tier.aura;
-      battleCtx.fillRect(Math.round(heroX) - 18, 0, 36, PIXEL_H);
+      battleCtx.fillRect(Math.round(heroX) - 27, 0, 54, PIXEL_H);
       battleCtx.restore();
     }
   }
 
-  const drawX = isCutscene
-    ? Math.max(42, Math.min(pixelW - 42, heroX))
-    : selectedHero === "princess"
-      ? HERO_BASE_X
-      : Math.max(42, Math.min(pixelW - 24, heroX));
+  const drawX = stageIntroActive
+    ? Math.max(-42, Math.min(HERO_BASE_X, heroX))
+    : gameState === "levelup_ready"
+      ? Math.max(63, Math.min(pixelW + 54, heroX))
+      : isCutscene
+        ? Math.max(63, Math.min(pixelW - 63, heroX))
+        : selectedHero === "princess"
+          ? HERO_BASE_X
+          : Math.max(63, Math.min(pixelW - 36, heroX));
   drawHeroFromAsset(battleCtx, selectedHero, displayTierIdx, drawX, heroGroundY + heroYOffset, heroH, activeMotion, motionFrame, animTick);
 
   magicProjectiles = magicProjectiles.filter((m) => !m.removeNow);
   for (const m of magicProjectiles) {
     battleCtx.save();
     battleCtx.globalAlpha = 1;
-    if (m.kind === "magic_missile") {
-      stepLinearProjectile(m);
-      drawMagicMissile(battleCtx, m, animTick);
-    } else if (m.kind === "meteor") {
-      stepLinearProjectile(m);
-      drawPixelMeteor(battleCtx, m, animTick);
-    } else {
-      stepLinearProjectile(m);
-      drawPixelFireball(battleCtx, m, animTick);
-    }
+    stepLinearProjectile(m);
+    if (m.kind === "magic_missile") drawMagicMissile(battleCtx, m);
+    else if (m.kind === "meteor") drawPixelMeteor(battleCtx, m, animTick);
+    else drawPixelFireball(battleCtx, m);
     battleCtx.restore();
   }
 
@@ -1304,39 +1244,81 @@ function renderBattleLoop(now = performance.now()) {
     battleCtx.save();
     battleCtx.globalAlpha = Math.max(0, e.life) * 0.92;
     if (e.type === "split_slash") {
-      // 타격 시 몬스터와 별개로 두 갈래로 갈라지는 일섬 이펙트
-      const spread = (1 - e.life) * 18;
+      const spread = (1 - e.life) * 27;
       battleCtx.strokeStyle = e.color || "#fde047";
-      battleCtx.lineWidth = e.lineWidth ?? 2.8;
+      battleCtx.lineWidth = e.lineWidth ?? 4.2;
 
       battleCtx.beginPath();
-      battleCtx.moveTo(e.x - 20, e.y - 14 - spread);
-      battleCtx.lineTo(e.x + 22, e.y + 12 - spread);
+      battleCtx.moveTo(e.x - 30, e.y - 21 - spread);
+      battleCtx.lineTo(e.x + 33, e.y + 18 - spread);
       battleCtx.stroke();
 
       battleCtx.strokeStyle = "#38bdf8";
-      battleCtx.lineWidth = 1.8;
+      battleCtx.lineWidth = 2.7;
       battleCtx.beginPath();
-      battleCtx.moveTo(e.x - 18, e.y - 8 + spread);
-      battleCtx.lineTo(e.x + 24, e.y + 17 + spread);
+      battleCtx.moveTo(e.x - 27, e.y - 12 + spread);
+      battleCtx.lineTo(e.x + 36, e.y + 25.5 + spread);
+      battleCtx.stroke();
+    } else if (e.type === "gather_ring") {
+      const progress = Math.max(0, Math.min(1, 1 - e.life));
+      const easedIn = Math.pow(progress, 1.35);
+      const startRx = e.startRx ?? 78;
+      const startRy = e.startRy ?? 39;
+      const endRx = e.endRx ?? 6.8;
+      const endRy = e.endRy ?? 3.3;
+      const curRx = Math.max(endRx, startRx + (endRx - startRx) * easedIn);
+      const curRy = Math.max(endRy, startRy + (endRy - startRy) * easedIn);
+      const fadeEnvelope = Math.sin(Math.min(1, progress * 1.15) * Math.PI * 0.85);
+      const baseColor = e.color || "#38bdf8";
+
+      battleCtx.globalCompositeOperation = "lighter";
+      battleCtx.globalAlpha = Math.max(0, Math.min(1, fadeEnvelope)) * 0.95;
+      battleCtx.strokeStyle = baseColor;
+      battleCtx.lineWidth = e.lineWidth ?? 7.8;
+      battleCtx.shadowColor = baseColor;
+      battleCtx.shadowBlur = e.blurAmount ?? 14;
+      battleCtx.beginPath();
+      battleCtx.ellipse(e.x, e.y, curRx, curRy, 0, 0, Math.PI * 2);
+      battleCtx.stroke();
+
+      battleCtx.globalAlpha = Math.max(0, Math.min(1, fadeEnvelope)) * 0.55;
+      battleCtx.strokeStyle = "#ffffff";
+      battleCtx.lineWidth = Math.max(2.2, (e.lineWidth ?? 7.8) * 0.35);
+      battleCtx.shadowBlur = (e.blurAmount ?? 14) * 0.6;
+      battleCtx.beginPath();
+      battleCtx.ellipse(e.x, e.y, curRx, curRy, 0, 0, Math.PI * 2);
+      battleCtx.stroke();
+    } else if (e.type === "launch_ring") {
+      battleCtx.strokeStyle = e.color || "#38bdf8";
+      battleCtx.lineWidth = e.lineWidth ?? 3.3;
+      battleCtx.beginPath();
+      battleCtx.arc(e.x, e.y, Math.max(4.5, e.r), 0, Math.PI * 2);
       battleCtx.stroke();
     } else {
       battleCtx.strokeStyle = e.color || "#fde047";
-      battleCtx.lineWidth = e.type === "slam_ring" ? (e.lineWidth ?? 2.6) : 1.5;
+      battleCtx.lineWidth = e.type === "slam_ring" ? (e.lineWidth ?? 3.9) : 2.2;
       battleCtx.beginPath();
-      battleCtx.arc(e.x, e.y, Math.max(4, e.r), 0, Math.PI * 2);
+      battleCtx.arc(e.x, e.y, Math.max(6, e.r), 0, Math.PI * 2);
       battleCtx.stroke();
     }
     battleCtx.restore();
-    if (e.type !== "split_slash") {
-      e.r += e.type === "slam_ring" ? (e.expandSpeed ?? 4.2) : 2.6;
+
+    if (e.type === "gather_ring") {
+      e.life -= e.decay ?? 0.032;
+    } else if (e.type === "launch_ring") {
+      e.r += e.expandSpeed ?? 5.7;
+      e.life -= e.decay ?? 0.065;
+    } else if (e.type !== "split_slash") {
+      e.r += e.type === "slam_ring" ? (e.expandSpeed ?? 6.3) : 3.9;
+      e.life -= e.decay ?? 0.055;
+    } else {
+      e.life -= e.decay ?? 0.055;
     }
-    e.life -= e.decay ?? 0.055;
   }
 
   sparks = sparks.filter((p) => p.life > 0);
   for (const p of sparks) {
-    p.x += p.vx; p.y += p.vy; p.vy += 0.14; p.life -= p.decay;
+    p.x += p.vx; p.y += p.vy; p.vy += 0.21; p.life -= p.decay;
     battleCtx.save();
     battleCtx.globalAlpha = Math.max(0, p.life);
     battleCtx.fillStyle = p.color;
@@ -1382,14 +1364,28 @@ function triggerMissFlash() {
   setTimeout(() => appEl.classList.remove("miss-flash"), 280);
 }
 
+function triggerHeroHitPose() {
+  if (selectedHero !== "knight") return;
+  const prevMotion = activeMotion;
+  const prevFrame = motionFrame;
+  activeMotion = "hit";
+  motionFrame = 0;
+  setTimeout(() => {
+    if (activeMotion === "hit") {
+      activeMotion = prevMotion;
+      motionFrame = prevFrame;
+    }
+  }, 320);
+}
+
 function performMonsterCounterAttack(onDone) {
-  const strikeX = HERO_BASE_X + 10;
-  const strikeY = PIXEL_H - 30;
+  const strikeX = HERO_BASE_X + 15;
+  const strikeY = PIXEL_H - 45;
 
   if (isBossStage()) {
     const bossPos = getBossAnchor();
-    const fireStartX = bossPos.x - 32;
-    const fireStartY = bossPos.y - 40;
+    const fireStartX = bossPos.x - 48;
+    const fireStartY = bossPos.y - 60;
 
     bossAnimMode = "attack";
     bossAttackFrame = 0;
@@ -1404,14 +1400,15 @@ function performMonsterCounterAttack(onDone) {
         y: fireStartY,
         targetX: strikeX,
         targetY: strikeY,
-        stepDist: 14,
+        stepDist: 21,
       });
     }, 180);
 
     setTimeout(() => {
       magicProjectiles.forEach((p) => { if (p.kind === "boss_fire") p.removeNow = true; });
       bossAttackFrame = 2;
-      effects.push({ type: "slash", x: HERO_BASE_X, y: strikeY, r: 10, color: "#f97316", life: 0.95 });
+      triggerHeroHitPose();
+      effects.push({ type: "slash", x: HERO_BASE_X, y: strikeY, r: 15, color: "#f97316", life: 0.95 });
       spawnSparks(HERO_BASE_X, strikeY, ["#ef4444", "#f97316", "#fde047"], 22, 1.2);
       triggerScreenShake();
       triggerMissFlash();
@@ -1429,13 +1426,14 @@ function performMonsterCounterAttack(onDone) {
   if (attackerIdx === -1) return onDone();
   const startPos = getMonsterAnchor(attackerIdx);
   const lerp = (a, b, t) => a + (b - a) * t;
-  const steps = [[0.18, -2, 0], [0.42, -5, 95], [0.68, -7, 190], [0.88, -4, 285]];
+  const steps = [[0.18, -3, 0], [0.42, -7.5, 95], [0.68, -10.5, 190], [0.88, -6, 285]];
   for (const [t, yOff, delay] of steps) {
     setTimeout(() => { monsterOverridePos[attackerIdx] = { x: lerp(startPos.baseX, strikeX, t), y: startPos.baseY + yOff }; }, delay);
   }
   setTimeout(() => {
     monsterOverridePos[attackerIdx] = { x: strikeX, y: startPos.baseY };
-    effects.push({ type: "slash", x: HERO_BASE_X, y: strikeY, r: 8, color: "#ef4444", life: 0.9 });
+    triggerHeroHitPose();
+    effects.push({ type: "slash", x: HERO_BASE_X, y: strikeY, r: 12, color: "#ef4444", life: 0.9 });
     spawnSparks(HERO_BASE_X, strikeY, ["#ef4444", "#fca5a5", "#7f1d1d"], 16);
     triggerScreenShake();
     triggerMissFlash();
@@ -1459,8 +1457,8 @@ function applyEnemyDamage(targetIdx, hitX, hitY) {
     } else {
       const bossPos = getBossAnchor();
       const ringX = hitX ?? bossPos.x;
-      const ringY = hitY ?? (bossPos.y - 30);
-      effects.push({ type: "slam_ring", x: ringX, y: ringY, r: 10, color: "#fde047", life: 1.15 });
+      const ringY = hitY ?? (bossPos.y - 45);
+      effects.push({ type: "slam_ring", x: ringX, y: ringY, r: 15, color: "#fde047", life: 1.15 });
       spawnSparks(ringX, ringY, ["#fde047", "#f97316", "#38bdf8"], 56, 1.5);
       startBossDefeatSequence();
     }
@@ -1473,18 +1471,18 @@ function applyEnemyDamage(targetIdx, hitX, hitY) {
 function performPrincessMagicSequence(tier, hitX, hitY, targetIdx, onDone) {
   const isMeteor = comboCount % 5 === 0;
   const isFireball = !isMeteor && comboCount % 3 === 0;
-  const startX = HERO_BASE_X + 22;
-  const startY = hitY - 14;
+  const startX = HERO_BASE_X + 33;
+  const startY = hitY - 21;
 
   if (isMeteor) {
     activeMotion = "magic_skill";
     motionFrame = 0;
     showSkillPopup("METEOR!", "#f97316");
 
-    const meteorStartX = Math.max(12, hitX - 92);
-    const meteorStartY = 6;
+    const meteorStartX = Math.max(18, hitX - 138);
+    const meteorStartY = 9;
     const travelDist = Math.hypot(hitX - meteorStartX, hitY - meteorStartY);
-    const stepDist = 3.5;
+    const stepDist = 5.25;
     const travelMs = Math.max(600, Math.round((travelDist / stepDist) * 16.67));
 
     setTimeout(() => {
@@ -1511,10 +1509,10 @@ function performPrincessMagicSequence(tier, hitX, hitY, targetIdx, onDone) {
         type: "slam_ring",
         x: hitX,
         y: hitY,
-        r: 12,
+        r: 18,
         color: "#f97316",
-        expandSpeed: 5.4,
-        lineWidth: 3,
+        expandSpeed: 8.1,
+        lineWidth: 4.5,
         decay: 0.05,
         life: 1.3,
       });
@@ -1522,10 +1520,10 @@ function performPrincessMagicSequence(tier, hitX, hitY, targetIdx, onDone) {
         type: "slam_ring",
         x: hitX,
         y: hitY,
-        r: 6,
+        r: 9,
         color: "#fde047",
-        expandSpeed: 3.6,
-        lineWidth: 2,
+        expandSpeed: 5.4,
+        lineWidth: 3,
         decay: 0.055,
         life: 1.2,
       });
@@ -1549,7 +1547,7 @@ function performPrincessMagicSequence(tier, hitX, hitY, targetIdx, onDone) {
 
     const dist = Math.hypot(hitX - startX, hitY - startY);
     const flightMs = 260;
-    const stepDist = Math.max(8, dist / (flightMs / 16.67));
+    const stepDist = Math.max(12, dist / (flightMs / 16.67));
 
     setTimeout(() => {
       motionFrame = 1;
@@ -1575,10 +1573,10 @@ function performPrincessMagicSequence(tier, hitX, hitY, targetIdx, onDone) {
         type: "slam_ring",
         x: hitX,
         y: hitY,
-        r: 9,
+        r: 13.5,
         color: "#fb923c",
-        expandSpeed: 4.3,
-        lineWidth: 2.5,
+        expandSpeed: 6.45,
+        lineWidth: 3.75,
         decay: 0.065,
         life: 1.1,
       });
@@ -1600,7 +1598,7 @@ function performPrincessMagicSequence(tier, hitX, hitY, targetIdx, onDone) {
 
   const dist = Math.hypot(hitX - startX, hitY - startY);
   const flightMs = 240;
-  const stepDist = Math.max(9, dist / (flightMs / 16.67));
+  const stepDist = Math.max(13.5, dist / (flightMs / 16.67));
 
   setTimeout(() => {
     motionFrame = 1;
@@ -1633,128 +1631,110 @@ function performPrincessMagicSequence(tier, hitX, hitY, targetIdx, onDone) {
   }, 110 + flightMs + 200);
 }
 
-// 전사 공격 모션 (+1초 스킬 연출 확장):
-// - 5의 배수 점프 내려찍기: 도약 -> 최정점 머무름 -> 순간 수직 하강 찍기 -> 원형 퍼짐 링 + 스파크 (총 약 1.85s)
-// - 3의 배수 기 응축 후 찌르기 돌진: 제자리 기 응축 -> 찌르기 자세로 쭉 관통 돌진 -> 갈라지는 스플릿 이펙트 + 스파크 (총 약 1.68s)
-// - 평타: 달려가서 베기 -> 스파크
-function performAttackSequence(tier, hitX, hitY, targetIdx, isJumpSlam, motionType, onDone) {
+function performAttackSequence(tier, hitX, hitY, targetIdx, isJumpSlam, _motionType, onDone) {
   if (selectedHero === "princess") return performPrincessMagicSequence(tier, hitX, hitY, targetIdx, onDone);
 
   const isThrustDash = !isJumpSlam && comboCount % 3 === 0;
-  const rushX = Math.min(hitX - 24, pixelW * 0.62);
-  const passX = Math.min(pixelW - 14, hitX + 28);
+  const rushX = Math.min(hitX - 33, pixelW * 0.62);
+  const backJumpMidX = Math.max(HERO_BASE_X + 21, Math.round((hitX + HERO_BASE_X) * 0.52));
+  const backJumpReturnX = Math.max(HERO_BASE_X + 9, Math.round((backJumpMidX + HERO_BASE_X) * 0.5));
+  const atkBackMidX = Math.max(HERO_BASE_X + 21, Math.round((rushX + HERO_BASE_X) * 0.52));
+  const atkBackReturnX = Math.max(HERO_BASE_X + 9, Math.round((atkBackMidX + HERO_BASE_X) * 0.5));
 
   if (isJumpSlam) {
     activeMotion = "jump_slam";
     showSkillPopup("MEGA JUMP SLAM!", "#fef08a");
 
-    // 1) 적 머리 위로 도약
-    const jumpFrames = [
-      [HERO_BASE_X + 12, -16, 0, 0],
-      [HERO_BASE_X + (hitX - HERO_BASE_X) * 0.38, -38, 1, 90],
-      [HERO_BASE_X + (hitX - HERO_BASE_X) * 0.74, -52, 2, 180],
-      [hitX, -58, 2, 270],
+    heroX = HERO_BASE_X;
+    heroYOffset = 0;
+    motionFrame = 0;
+    effects.push({
+      type: "gather_ring",
+      x: HERO_BASE_X,
+      y: hitY - 18,
+      startRx: 84,
+      startRy: 42,
+      endRx: 7.5,
+      endRy: 3.75,
+      color: "#fde047",
+      lineWidth: 8.25,
+      blurAmount: 15.75,
+      decay: 0.032,
+      life: 1.0,
+    });
+    effects.push({
+      type: "gather_ring",
+      x: HERO_BASE_X,
+      y: hitY - 18,
+      startRx: 60,
+      startRy: 30,
+      endRx: 5.25,
+      endRy: 2.7,
+      color: tier.aura,
+      lineWidth: 6.0,
+      blurAmount: 12.0,
+      decay: 0.038,
+      life: 1.0,
+    });
+
+    setTimeout(() => {
+      heroX = HERO_BASE_X + 6;
+      heroYOffset = 3;
+      motionFrame = 1;
+      effects.push({
+        type: "launch_ring",
+        x: HERO_BASE_X + 6,
+        y: hitY - 15,
+        r: 6,
+        color: "#fde047",
+        expandSpeed: 6.3,
+        lineWidth: 3.3,
+        decay: 0.072,
+        life: 1.0,
+      });
+    }, 540);
+
+    const jumpUpSteps = [
+      [0.2, -24, 2, 620],
+      [0.42, -48, 2, 690],
+      [0.65, -69, 2, 760],
+      [0.85, -81, 3, 825],
+      [1.0, -88.5, 3, 890],
     ];
-    for (const [jx, jy, mf, delay] of jumpFrames) {
-      setTimeout(() => { heroX = jx; heroYOffset = jy; motionFrame = mf; }, delay);
-    }
+    jumpUpSteps.forEach(([ratio, yOff, fIdx, delay]) => {
+      setTimeout(() => {
+        heroX = HERO_BASE_X + (hitX - HERO_BASE_X) * ratio;
+        heroYOffset = yOff;
+        motionFrame = fIdx;
+      }, delay);
+    });
 
-    // 2) 최정점에서 여유 있게 머무름 (약 550ms)
-    setTimeout(() => { heroX = hitX; heroYOffset = -59; motionFrame = 3; }, 340);
-    setTimeout(() => { heroX = hitX + 1; heroYOffset = -58; motionFrame = 3; }, 520);
-    setTimeout(() => { heroX = hitX - 1; heroYOffset = -59; motionFrame = 3; }, 700);
+    setTimeout(() => {
+      heroX = hitX;
+      heroYOffset = -57;
+      motionFrame = 3;
+    }, 970);
 
-    // 3) 순간적으로 수직 하강
-    setTimeout(() => { heroX = hitX; heroYOffset = -28; motionFrame = 4; }, 890);
-    setTimeout(() => { heroX = hitX; heroYOffset = -8; motionFrame = 4; }, 935);
+    setTimeout(() => {
+      heroX = hitX;
+      heroYOffset = -22.5;
+      motionFrame = 3;
+    }, 1050);
 
-    // 4) 팡! 착지 내려찍기 타격 -> 원형 퍼짐 링 + 스파크 확실히 노출
     setTimeout(() => {
       heroX = hitX;
       heroYOffset = 3;
-      motionFrame = 5;
+      motionFrame = 4;
       monsterHitIndex = targetIdx;
       monsterHitTimer = 28;
       effects.push({
         type: "slam_ring",
         x: hitX,
         y: hitY,
-        r: 8,
+        r: 12,
         color: tier.aura,
-        expandSpeed: 4.4,
-        lineWidth: 3.0,
-        decay: 0.036,
-        life: 1.35,
-      });
-      effects.push({
-        type: "slam_ring",
-        x: hitX,
-        y: hitY,
-        r: 4,
-        color: "#f97316",
-        expandSpeed: 3.1,
-        lineWidth: 2.2,
-        decay: 0.04,
-        life: 1.25,
-      });
-      spawnSparks(hitX, hitY, [tier.aura, "#fde047", "#38bdf8"], 76, 1.65);
-      triggerScreenShake();
-      applyEnemyDamage(targetIdx, hitX, hitY);
-    }, 980);
-
-    // 5) 타격 여운 및 복귀
-    setTimeout(() => { motionFrame = 6; }, 1420);
-    setTimeout(() => { heroX = HERO_BASE_X; heroYOffset = 0; activeMotion = null; motionFrame = 0; onDone(); }, 1850);
-    return;
-  }
-
-  if (isThrustDash) {
-    activeMotion = "thrust_dash";
-    showSkillPopup("SONIC THRUST!", "#38bdf8");
-
-    // 1) 제자리에서 기 응축 (약 560ms)
-    heroX = HERO_BASE_X;
-    heroYOffset = -2;
-    motionFrame = 0;
-    spawnSparks(HERO_BASE_X, hitY - 8, [tier.aura, "#38bdf8", "#fde047"], 14, 0.8);
-
-    setTimeout(() => {
-      heroYOffset = -4;
-      motionFrame = 0;
-      effects.push({ type: "ring", x: HERO_BASE_X + 6, y: hitY - 8, r: 5, color: "#38bdf8", decay: 0.055, life: 1.0 });
-      spawnSparks(HERO_BASE_X + 6, hitY - 8, ["#38bdf8", "#fde047"], 18, 0.95);
-    }, 220);
-
-    setTimeout(() => {
-      heroYOffset = -5;
-      motionFrame = 1;
-      effects.push({ type: "ring", x: HERO_BASE_X + 8, y: hitY - 8, r: 7, color: tier.aura, decay: 0.05, life: 1.05 });
-      spawnSparks(HERO_BASE_X + 8, hitY - 8, [tier.aura, "#38bdf8", "#fde047"], 22, 1.1);
-    }, 420);
-
-    // 2) 기를 모은 뒤 찌르기 모션으로 적을 관통하며 쭉 날아감
-    const dashSteps = [
-      [HERO_BASE_X + (hitX - HERO_BASE_X) * 0.25, -3, 2, 560],
-      [HERO_BASE_X + (hitX - HERO_BASE_X) * 0.55, -3, 3, 625],
-      [HERO_BASE_X + (hitX - HERO_BASE_X) * 0.85, -2, 3, 690],
-      [hitX, -2, 4, 755],
-      [passX, -1, 5, 820],
-    ];
-    for (const [dx, dy, mf, delay] of dashSteps) {
-      setTimeout(() => { heroX = dx; heroYOffset = dy; motionFrame = mf; }, delay);
-    }
-
-    // 3) 타격 시 몬스터와 별개로 갈라지는 이펙트 + 스파크 (여운 길게 유지)
-    setTimeout(() => {
-      motionFrame = 4;
-      monsterHitIndex = targetIdx;
-      monsterHitTimer = 26;
-      effects.push({
-        type: "split_slash",
-        x: hitX,
-        y: hitY,
-        color: tier.aura,
-        lineWidth: 3.0,
+        expandSpeed: 6.6,
+        lineWidth: 4.5,
         decay: 0.036,
         life: 1.35,
       });
@@ -1763,52 +1743,224 @@ function performAttackSequence(tier, hitX, hitY, targetIdx, isJumpSlam, motionTy
         x: hitX,
         y: hitY,
         r: 6,
+        color: "#f97316",
+        expandSpeed: 4.65,
+        lineWidth: 3.3,
+        decay: 0.04,
+        life: 1.25,
+      });
+      spawnSparks(hitX, hitY, [tier.aura, "#fde047", "#38bdf8"], 76, 1.65);
+      triggerScreenShake();
+      applyEnemyDamage(targetIdx, hitX, hitY);
+    }, 1120);
+
+    const backSteps = [
+      [hitX + (backJumpMidX - hitX) * 0.45, -24, 5, 1360],
+      [backJumpMidX, -36, 5, 1480],
+      [backJumpMidX + (backJumpReturnX - backJumpMidX) * 0.55, -22.5, 5, 1600],
+      [backJumpReturnX, -10.5, 5, 1720],
+    ];
+    backSteps.forEach(([bx, by, fIdx, delay]) => {
+      setTimeout(() => {
+        heroX = bx;
+        heroYOffset = by;
+        motionFrame = fIdx;
+      }, delay);
+    });
+
+    setTimeout(() => {
+      heroX = HERO_BASE_X;
+      heroYOffset = 0;
+      activeMotion = null;
+      motionFrame = 0;
+      onDone();
+    }, 1840);
+    return;
+  }
+
+  if (isThrustDash) {
+    activeMotion = "thrust_dash";
+    showSkillPopup("SONIC THRUST!", "#38bdf8");
+
+    heroX = HERO_BASE_X;
+    heroYOffset = -1.5;
+    motionFrame = 0;
+    effects.push({
+      type: "gather_ring",
+      x: HERO_BASE_X + 6,
+      y: hitY - 15,
+      startRx: 78,
+      startRy: 39,
+      endRx: 7.5,
+      endRy: 3.75,
+      color: "#38bdf8",
+      lineWidth: 8.25,
+      blurAmount: 15.75,
+      decay: 0.032,
+      life: 1.0,
+    });
+    effects.push({
+      type: "gather_ring",
+      x: HERO_BASE_X + 6,
+      y: hitY - 15,
+      startRx: 57,
+      startRy: 28.5,
+      endRx: 5.25,
+      endRy: 2.7,
+      color: tier.aura,
+      lineWidth: 6.0,
+      blurAmount: 12.0,
+      decay: 0.038,
+      life: 1.0,
+    });
+
+    setTimeout(() => {
+      heroX = HERO_BASE_X;
+      heroYOffset = -3;
+      motionFrame = 1;
+      effects.push({
+        type: "launch_ring",
+        x: HERO_BASE_X + 9,
+        y: hitY - 15,
+        r: 6,
         color: "#38bdf8",
-        expandSpeed: 3.4,
-        lineWidth: 2.0,
+        expandSpeed: 6.0,
+        lineWidth: 3.3,
+        decay: 0.072,
+        life: 1.0,
+      });
+    }, 540);
+
+    const dashSteps = [
+      [0.2, 620],
+      [0.42, 650],
+      [0.65, 680],
+      [0.85, 710],
+    ];
+    dashSteps.forEach(([ratio, delay]) => {
+      setTimeout(() => {
+        heroX = HERO_BASE_X + (hitX - HERO_BASE_X) * ratio;
+        heroYOffset = -3;
+        motionFrame = 2;
+      }, delay);
+    });
+
+    setTimeout(() => {
+      heroX = hitX;
+      heroYOffset = -3;
+      motionFrame = 3;
+      monsterHitIndex = targetIdx;
+      monsterHitTimer = 26;
+      effects.push({
+        type: "split_slash",
+        x: hitX,
+        y: hitY,
+        color: tier.aura,
+        lineWidth: 4.5,
+        decay: 0.036,
+        life: 1.35,
+      });
+      effects.push({
+        type: "slam_ring",
+        x: hitX,
+        y: hitY,
+        r: 9,
+        color: "#38bdf8",
+        expandSpeed: 5.1,
+        lineWidth: 3.0,
         decay: 0.042,
         life: 1.15,
       });
       spawnSparks(hitX, hitY, [tier.aura, "#38bdf8", "#fde047"], 54, 1.45);
       triggerScreenShake();
       applyEnemyDamage(targetIdx, hitX, hitY);
-    }, 765);
+    }, 740);
 
-    // 4) 복귀
-    setTimeout(() => { motionFrame = 6; }, 1320);
-    setTimeout(() => { heroX = HERO_BASE_X; heroYOffset = 0; activeMotion = null; motionFrame = 0; onDone(); }, 1680);
+    const dashBackSteps = [
+      [hitX + (backJumpMidX - hitX) * 0.45, -21, 4, 1020],
+      [backJumpMidX, -30, 4, 1140],
+      [backJumpMidX + (backJumpReturnX - backJumpMidX) * 0.55, -19.5, 4, 1260],
+      [backJumpReturnX, -9, 4, 1380],
+    ];
+    dashBackSteps.forEach(([bx, by, fIdx, delay]) => {
+      setTimeout(() => {
+        heroX = bx;
+        heroYOffset = by;
+        motionFrame = fIdx;
+      }, delay);
+    });
+
+    setTimeout(() => {
+      heroX = HERO_BASE_X;
+      heroYOffset = 0;
+      activeMotion = null;
+      motionFrame = 0;
+      onDone();
+    }, 1500);
     return;
   }
 
-  // 평타: 달려가서 베기 -> 타격 후 스파크
-  activeMotion = motionType;
+  activeMotion = "run";
   const runSteps = [
-    [HERO_BASE_X + (rushX - HERO_BASE_X) * 0.25, -2, 0, 0],
-    [HERO_BASE_X + (rushX - HERO_BASE_X) * 0.52, -4, 1, 65],
-    [HERO_BASE_X + (rushX - HERO_BASE_X) * 0.78, -2, 2, 130],
-    [rushX, -3, 3, 195],
+    [HERO_BASE_X + (rushX - HERO_BASE_X) * 0.25, -1.5, 0],
+    [HERO_BASE_X + (rushX - HERO_BASE_X) * 0.55, -3, 65],
+    [HERO_BASE_X + (rushX - HERO_BASE_X) * 0.82, -3, 130],
+    [rushX, -1.5, 190],
   ];
-  for (const [rx, ry, mf, delay] of runSteps) {
-    setTimeout(() => { heroX = rx; heroYOffset = ry; motionFrame = mf; }, delay);
-  }
+  runSteps.forEach(([rx, ry, delay]) => {
+    setTimeout(() => {
+      activeMotion = "run";
+      heroX = rx;
+      heroYOffset = ry;
+    }, delay);
+  });
 
   setTimeout(() => {
-    heroX = rushX + 4;
-    heroYOffset = -2;
-    motionFrame = 4;
+    activeMotion = "basic_attack";
+    motionFrame = 0;
+    heroX = rushX + 3;
+    heroYOffset = -1.5;
+  }, 245);
+
+  setTimeout(() => {
+    activeMotion = "basic_attack";
+    motionFrame = 1;
+    heroX = rushX + 9;
+    heroYOffset = -1.5;
     monsterHitIndex = targetIdx;
     monsterHitTimer = 10;
     spawnSparks(hitX, hitY, [tier.aura, "#fde047", "#38bdf8"], 26, 1.05);
     triggerScreenShake();
     applyEnemyDamage(targetIdx, hitX, hitY);
-  }, 260);
+  }, 345);
 
-  setTimeout(() => { motionFrame = 5; }, 380);
-  setTimeout(() => { heroX = HERO_BASE_X; heroYOffset = 0; activeMotion = null; motionFrame = 0; onDone(); }, 560);
+  const atkReturnSteps = [
+    [rushX + (atkBackMidX - rushX) * 0.5, -18, 470],
+    [atkBackMidX, -27, 535],
+    [atkBackMidX + (atkBackReturnX - atkBackMidX) * 0.5, -16.5, 600],
+    [atkBackReturnX, -7.5, 665],
+  ];
+  atkReturnSteps.forEach(([bx, by, delay]) => {
+    setTimeout(() => {
+      activeMotion = "back_jump_return";
+      motionFrame = 0;
+      heroX = bx;
+      heroYOffset = by;
+    }, delay);
+  });
+
+  setTimeout(() => {
+    heroX = HERO_BASE_X;
+    heroYOffset = 0;
+    activeMotion = null;
+    motionFrame = 0;
+    onDone();
+  }, 730);
 }
 
 function startBossDefeatSequence() {
   if (gameState === "boss_defeat_fade" || gameState === "boss_victory_move" || gameState === "boss_all_clear_ready") return;
+  stageIntroActive = false;
   clearInterval(timerId);
   isAnimating = true;
   bossHp = 0;
@@ -1822,6 +1974,7 @@ function startBossDefeatSequence() {
 }
 
 function startLevelUpCutscene(isAllClear) {
+  stageIntroActive = false;
   clearInterval(timerId);
   levelUpPendingAllClear = isAllClear;
   levelUpBeamAlpha = levelUpFlashAlpha = 0;
@@ -1947,6 +2100,9 @@ function goHome() {
     bannerTimer = null;
   }
   stageBanner.classList.add("hidden");
+  stageIntroActive = false;
+  stageIntroPausedElapsedMs = 0;
+  stageIntroLastNowMs = 0;
   isPaused = wasPausedBeforeConfirm = isAnimating = false;
   monsterOverridePos = {}; magicProjectiles = []; comboCount = attackCycleIndex = 0;
   bossHp = BOSS_MAX_HP; bossAnimMode = "walk"; bossFadeAlpha = 1;
@@ -1958,6 +2114,7 @@ function goHome() {
   gameState = "start";
   nextStageOverlay.classList.add("hidden"); confirmScreen.classList.add("hidden"); resultScreen.classList.add("hidden"); titleScreen.classList.add("hidden"); subpageScreen.classList.add("hidden");
   startScreen.classList.remove("hidden");
+  syncBottomVersionLabel();
   renderHeroSelectionPreviews();
 }
 
@@ -1967,6 +2124,7 @@ function openSubpage(title) {
   subpageScreen.classList.remove("hidden");
 }
 
+syncBottomVersionLabel();
 renderTitleShowcase();
 renderHeroSelectionPreviews();
 
@@ -2002,7 +2160,17 @@ document.getElementById("start-btn").addEventListener("click", () => {
   startScreen.classList.add("hidden"); resizeBattleCanvas();
   preloadBattleAssets(false, selectedHero, currentStage); startStage();
 });
-pauseBtn.addEventListener("click", () => { if (gameState !== "playing" || isAnimating) return; isPaused = !isPaused; setPauseVisualState(isPaused); });
+pauseBtn.addEventListener("click", () => {
+  if (gameState !== "playing" || isAnimating) return;
+  if (!isPaused && stageIntroActive) {
+    stageIntroLastNowMs = performance.now();
+  }
+  isPaused = !isPaused;
+  if (!isPaused && stageIntroActive) {
+    stageIntroLastNowMs = performance.now();
+  }
+  setPauseVisualState(isPaused);
+});
 quitBtn.addEventListener("click", () => { if (gameState !== "playing" || isAnimating) return; wasPausedBeforeConfirm = isPaused; isPaused = true; confirmScreen.classList.remove("hidden"); });
 confirmYesBtn.addEventListener("click", () => { confirmScreen.classList.add("hidden"); wasPausedBeforeConfirm = false; goHome(); });
 confirmNoBtn.addEventListener("click", () => { confirmScreen.classList.add("hidden"); isPaused = wasPausedBeforeConfirm; wasPausedBeforeConfirm = false; setPauseVisualState(isPaused); });
@@ -2032,8 +2200,8 @@ devPanel?.addEventListener("click", (e) => {
     if (isBossStage()) {
       updateMonsterCountUI();
       const bossPos = getBossAnchor();
-      effects.push({ type: "slam_ring", x: bossPos.x - 10, y: bossPos.y - 26, r: 10, color: "#fde047", life: 1.15 });
-      spawnSparks(bossPos.x - 10, bossPos.y - 26, ["#fde047", "#f97316", "#38bdf8"], 56, 1.5);
+      effects.push({ type: "slam_ring", x: bossPos.x - 15, y: bossPos.y - 39, r: 15, color: "#fde047", life: 1.15 });
+      spawnSparks(bossPos.x - 15, bossPos.y - 39, ["#fde047", "#f97316", "#38bdf8"], 56, 1.5);
       startBossDefeatSequence();
       updateMonsterCountUI();
     } else {
@@ -2070,10 +2238,15 @@ function startStage() {
   levelUpFlashAlpha = 0;
   setPauseVisualState(false);
   nextStageOverlay.classList.add("hidden");
-  heroX = HERO_BASE_X;
+  const nowMs = performance.now();
+  stageIntroActive = true;
+  stageIntroStartMs = nowMs;
+  stageIntroPausedElapsedMs = 0;
+  stageIntroLastNowMs = nowMs;
+  heroX = -42;
   heroYOffset = 0;
   heroScale = 1;
-  activeMotion = null;
+  activeMotion = "run";
   motionFrame = 0;
   monsterHitIndex = -1;
   monsterHitTimer = 0;
@@ -2149,6 +2322,7 @@ function updateScreen() {
 
 function checkAnswer() {
   if (gameState !== "playing" || isPaused || isAnimating || userInput === "") return;
+  stageIntroActive = false;
   isAnimating = true;
   const isCorrect = Number(userInput) === currentAnswer;
   const tierIdx = Math.min(HERO_TIERS[selectedHero].length - 1, currentStage - 1);
@@ -2192,6 +2366,7 @@ function checkAnswer() {
 }
 
 function showResult(type) {
+  stageIntroActive = false;
   gameState = "result"; resultScreen.classList.remove("hidden");
   if (type === "allClear") {
     const maxIdx = HERO_TIERS[selectedHero].length - 1;
