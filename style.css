@@ -978,11 +978,13 @@ button, .choice-btn, .key-btn {
 }
 
 .key-btn {
+  container-type: size;
   min-height: 0;
   height: 100%;
   font-family: inherit;
-  font-size: clamp(15px, 2.2dvh, 21px);
+  font-size: clamp(24px, max(3.6dvh, min(68cqw, 76cqh)), 48px);
   font-weight: 800;
+  line-height: 1;
   border-radius: 11px;
   border: 1px solid rgba(148, 163, 184, 0.24);
   background: rgba(30, 41, 59, 0.92);
@@ -1006,14 +1008,36 @@ button, .choice-btn, .key-btn {
 }
 
 .action-btn {
-  background: rgba(51, 65, 85, 0.88);
-  font-size: clamp(15px, 2.1dvh, 19px);
+  flex-direction: column;
+  gap: 1px;
+  background: linear-gradient(155deg, #475569 0%, #334155 55%, #1e293b 100%);
+  border: 1.5px solid rgba(244, 114, 182, 0.55);
+  color: #fdf2f8;
+  box-shadow:
+    0 0 10px rgba(244, 114, 182, 0.22),
+    0 4px 12px rgba(15, 23, 42, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.action-btn .eraser-icon {
+  width: clamp(28px, max(4.2dvh, min(44cqw, 48cqh)), 46px);
+  height: clamp(28px, max(4.2dvh, min(44cqw, 48cqh)), 46px);
+  fill: none;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
+}
+
+.action-btn .eraser-label {
+  font-size: clamp(9px, 1.2dvh, 11px);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  color: #fbcfe8;
 }
 
 .action-btn:active,
 .action-btn.is-pressed {
-  background: #64748b;
-  border-color: #cbd5e1;
+  background: linear-gradient(155deg, #64748b 0%, #475569 100%);
+  border-color: #f9a8d4;
 }
 
 .submit-btn {
@@ -1029,14 +1053,14 @@ button, .choice-btn, .key-btn {
 }
 
 .submit-btn .attack-icon {
-  width: clamp(36px, 5.4dvh, 51px);
-  height: clamp(36px, 5.4dvh, 51px);
+  width: clamp(32px, max(4.8dvh, min(46cqw, 50cqh)), 51px);
+  height: clamp(32px, max(4.8dvh, min(46cqw, 50cqh)), 51px);
   fill: none;
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
 }
 
 .submit-btn .attack-label {
-  font-size: 9px;
+  font-size: clamp(9px, 1.2dvh, 11px);
   font-weight: 900;
   letter-spacing: 0.14em;
   line-height: 1;
