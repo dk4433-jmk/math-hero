@@ -59,9 +59,10 @@ const ASSET_PATHS = {
     { src: "./assets/monsters/slime_sheet.png", cols: 5, rows: 1, count: 5, drawH: 72, yOffset: 4, footAdjust: 3, anchorMode: "ground", jitterY: 0 },
     { src: "./assets/monsters/goblin_sheet.png", cols: 2, rows: 3, count: 5, drawH: 57, yOffset: 2, footAdjust: 2, anchorMode: "ground", jitterY: 0 },
     { src: "./assets/monsters/golem_sheet.png", cols: 3, rows: 2, count: 5, drawH: 126, yOffset: 2, footAdjust: 2, anchorMode: "ground", jitterY: 0 },
-    { src: "./assets/monsters/imp_sheet.png", cols: 5, rows: 1, count: 5, drawH: 240, yOffset: 0, footAdjust: 0, anchorMode: "waist", jitterY: 8 },
+    { src: "./assets/monsters/imp_sheet.png", cols: 5, rows: 1, count: 5, drawH: 72, yOffset: 0, footAdjust: 0, anchorMode: "waist", jitterY: 8 },
     { src: "./assets/monsters/lich_sheet.png", cols: 3, rows: 2, count: 5, drawH: 130, yOffset: 6, footAdjust: 4, anchorMode: "ground", jitterY: 0 },
   ],
+
   boss: {
     src: "./assets/monsters/dragon_sheet.png",
     cols: 3,

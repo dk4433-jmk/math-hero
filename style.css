@@ -982,7 +982,7 @@ button, .choice-btn, .key-btn {
   min-height: 0;
   height: 100%;
   font-family: inherit;
-  font-size: clamp(24px, max(3.6dvh, min(68cqw, 76cqh)), 48px);
+  font-size: clamp(14px, max(1.8dvh, min(34cqw, 38cqh)), 24px);
   font-weight: 800;
   line-height: 1;
   border-radius: 11px;
