@@ -130,6 +130,304 @@ button, .choice-btn, .key-btn {
   gap: 7px;
 }
 
+/* ==================== QUEST PAGE ==================== */
+.quest-overlay {
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(30px + env(safe-area-inset-bottom, 0px));
+  gap: 8px;
+  overflow: hidden;
+}
+
+.quest-header {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 72px 1fr 72px;
+  align-items: center;
+  gap: 6px;
+}
+
+.quest-header-side {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.quest-back-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.9);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.quest-back-pill:active,
+.quest-back-pill.is-pressed {
+  transform: scale(0.95);
+  border-color: #7dd3fc;
+}
+
+.quest-page-title {
+  text-align: center;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  color: #fde047;
+  white-space: nowrap;
+}
+
+/* 스탬프 영역 */
+.quest-stamp-section {
+  flex: 3 1 32%;
+  min-height: 175px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stamp-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.stamp-section-label {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #fde047;
+}
+
+.stamp-w-board {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 132px;
+}
+
+.stamp-w-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.stamp-w-lines polyline {
+  fill: none;
+  stroke: rgba(148, 163, 184, 0.35);
+  stroke-width: 1.8;
+  stroke-dasharray: 3 2;
+}
+
+/* 원형 스탬프 슬롯 크기 50% 확대 */
+.stamp-node {
+  position: absolute;
+  width: clamp(81px, 21vw, 99px);
+  height: clamp(81px, 21vw, 99px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(51, 65, 85, 0.9);
+  border: 3px solid #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stamp-pos-1 { left: 10%; top: 24%; }
+.stamp-pos-2 { left: 30%; top: 76%; }
+.stamp-pos-3 { left: 50%; top: 24%; }
+.stamp-pos-4 { left: 70%; top: 76%; }
+.stamp-pos-5 { left: 90%; top: 24%; }
+
+.stamp-num {
+  font-size: clamp(26px, 7vw, 34px);
+  font-weight: 900;
+  color: #94a3b8;
+  line-height: 1;
+}
+
+/* 사각형 CLEAR 스탬프: 원형을 살짝 넘게 찍히는 크기 */
+.stamp-clear-mark {
+  display: none;
+  position: absolute;
+  width: 112%;
+  padding: 6px 4px;
+  border-radius: 6px;
+  border: 2.5px solid #dcfce7;
+  background: rgba(21, 128, 61, 0.96);
+  color: #f0fdf4;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+  text-align: center;
+  line-height: 1;
+  transform: rotate(-14deg);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+  z-index: 2;
+}
+
+.stamp-node.is-cleared {
+  background: radial-gradient(circle at 35% 30%, #4ade80 0%, #16a34a 65%, #14532d 100%);
+  border-color: #bbf7d0;
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.stamp-node.is-cleared .stamp-num {
+  color: rgba(240, 253, 244, 0.28);
+}
+
+.stamp-node.is-cleared .stamp-clear-mark {
+  display: inline-block;
+}
+
+/* 퀘스트 리스트 영역: 단일 영역 안에 일일 / 주간 분리 */
+.quest-list-section {
+  flex: 7 1 68%;
+  min-height: 0;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.quest-list-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.quest-group {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quest-divider {
+  flex: 0 0 1px;
+  width: 100%;
+  background: rgba(148, 163, 184, 0.24);
+}
+
+.quest-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-bottom: 4px;
+}
+
+.quest-group-title {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  color: #fde047;
+}
+
+.quest-items {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quest-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(51, 65, 85, 0.62);
+  border: 1.5px solid rgba(148, 163, 184, 0.32);
+  color: #e2e8f0;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.quest-item.is-completed {
+  background: linear-gradient(135deg, rgba(22, 163, 74, 0.38) 0%, rgba(20, 83, 45, 0.62) 100%);
+  border-color: #4ade80;
+  color: #f0fdf4;
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.25);
+}
+
+/* 커진 체크박스 */
+.quest-checkbox {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 2.5px solid #94a3b8;
+  background: rgba(15, 23, 42, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  font-weight: 900;
+  color: transparent;
+}
+
+.quest-item.is-completed .quest-checkbox {
+  background: #22c55e;
+  border-color: #bbf7d0;
+  color: #052e16;
+}
+
+/* 한/영/일 동일 폰트 크기 및 굵기 유지 */
+.quest-texts {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.quest-text-line {
+  font-family: "Inter", "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: inherit;
+  line-height: 1.25;
+}
+
+/* 가장 하단 퀘스트 개발자 버튼 & 히든 메뉴 */
+.quest-dev-footer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+#quest-dev-panel {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 5px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+}
+
+#quest-dev-panel .dev-btn {
+  padding: 7px 4px;
+  font-size: 10.5px;
+}
+
 #next-stage-overlay {
   position: absolute;
   inset: 0;
@@ -685,7 +983,6 @@ button, .choice-btn, .key-btn {
   display: none;
 }
 
-/* 스테이지 배너: 25px, 1/3 지점, 배경/테두리 없이 폰트만 출력 */
 #stage-banner {
   position: absolute;
   left: 50%;
@@ -778,7 +1075,7 @@ button, .choice-btn, .key-btn {
 }
 
 .dot {
-  width: 20px;
+  width: 24px;
   height: 5px;
   border-radius: 999px;
   background: rgba(148, 163, 184, 0.25);
@@ -790,6 +1087,14 @@ button, .choice-btn, .key-btn {
 
 .dot.current {
   background: #38bdf8;
+}
+
+.dot.boss-dot {
+  background: rgba(239, 68, 68, 0.25);
+}
+
+.dot.boss-dot.current {
+  background: #ef4444;
 }
 
 #stage-info {

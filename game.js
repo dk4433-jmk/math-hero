@@ -1,6 +1,6 @@
-// Math Hero - The Quest v2.2.14 (Princess Lv.1-Lv.6 Sheets & Dev Note Update)
+// Math Hero - The Quest v2.3.0 (Stage Progress Bar & Mode Label Updated)
 
-const APP_VERSION = "v2.2.14";
+const APP_VERSION = "v2.3.0";
 const TOTAL_STAGES = 6;
 const BOSS_STAGE = 6;
 const BOSS_MAX_HP = 10;
@@ -16,12 +16,33 @@ const GRASS_THICKNESS = 14;
 const PIXEL_H = 144;
 const HERO_BASE_X = 76;
 
+const QUEST_STORAGE_KEY = "mathHeroQuestState_v1";
+const MAX_STAMPS = 5;
+
+const DAILY_QUESTS = [
+  {
+    id: "mul_boss_clear",
+    ko: "곱셈모드의 보스를 클리어하자.",
+    en: "Clear the boss in Multiplication mode.",
+    ja: "かけ算モードのボスをクリアしよう。",
+  },
+];
+
+const WEEKLY_QUESTS = [
+  {
+    id: "complete_stamps",
+    ko: "스탬프를 완성하자.",
+    en: "Complete all stamps.",
+    ja: "スタンプをかんせいさせよう。",
+  },
+];
+
 const DEV_NOTE_LINES = [
   "보스전(STG 6)도입완료.",
   "기사/공주 캐릭터 디자인, 모션 업데이트 완료.",
+  "퀘스트 개발 완료.",
   "구구단 순차 학습용 모드 개발중.",
   "타임 어택 개발중.",
-  "퀘스트 기능 개발중.",
 ];
 
 // 공주 lv1.png ~ lv6.png 전용 공통 설정 (4x4 16프레임, 원본 비율 유지 + 잘림 방지 + 12번 프레임 좌우 반전)
@@ -62,7 +83,6 @@ const ASSET_PATHS = {
     { src: "./assets/monsters/imp_sheet.png", cols: 5, rows: 1, count: 5, drawH: 72, yOffset: 0, footAdjust: 0, anchorMode: "waist", jitterY: 8 },
     { src: "./assets/monsters/lich_sheet.png", cols: 3, rows: 2, count: 5, drawH: 130, yOffset: 6, footAdjust: 4, anchorMode: "ground", jitterY: 0 },
   ],
-
   boss: {
     src: "./assets/monsters/dragon_sheet.png",
     cols: 3,
@@ -73,7 +93,6 @@ const ASSET_PATHS = {
     footAdjust: 3,
   },
 };
-
 
 const HERO_TIERS = {
   knight: [
@@ -132,6 +151,165 @@ let levelUpStartMs = 0, levelUpReadyStartMs = 0, levelUpFlashAlpha = 0, levelUpB
 let monsterHitIndex = -1, monsterHitTimer = 0, scrollX = 0, animTick = 0, pixelW = 420;
 let sparks = [], effects = [], magicProjectiles = [];
 let skillPopupTimer = null, bannerTimer = null;
+
+// ==================== QUEST SYSTEM HELPERS ====================
+function getLocalDayKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function getLocalWeekKey(date = new Date()) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const day = d.getDay();
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diffToMonday);
+  return getLocalDayKey(d);
+}
+
+function createDefaultQuestState() {
+  return {
+    dayKey: getLocalDayKey(),
+    weekKey: getLocalWeekKey(),
+    stamps: 0,
+    daily: {},
+    weekly: {},
+  };
+}
+
+function loadQuestState() {
+  let state;
+  try {
+    const raw = localStorage.getItem(QUEST_STORAGE_KEY);
+    state = raw ? JSON.parse(raw) : createDefaultQuestState();
+  } catch {
+    state = createDefaultQuestState();
+  }
+  if (!state || typeof state !== "object") state = createDefaultQuestState();
+  if (!state.daily || typeof state.daily !== "object") state.daily = {};
+  if (!state.weekly || typeof state.weekly !== "object") state.weekly = {};
+  if (typeof state.stamps !== "number") state.stamps = 0;
+
+  return ensureQuestResets(state);
+}
+
+function saveQuestState(state) {
+  try {
+    localStorage.setItem(QUEST_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // localStorage 비활성 환경 무시
+  }
+}
+
+function ensureQuestResets(state) {
+  const nowDay = getLocalDayKey();
+  const nowWeek = getLocalWeekKey();
+  let changed = false;
+
+  if (state.dayKey !== nowDay) {
+    state.dayKey = nowDay;
+    state.daily = {};
+    changed = true;
+  }
+
+  if (state.weekKey !== nowWeek) {
+    state.weekKey = nowWeek;
+    state.weekly = {};
+    state.stamps = 0;
+    changed = true;
+  }
+
+  if (changed) saveQuestState(state);
+  return state;
+}
+
+let questState = loadQuestState();
+
+function completeDailyQuest(questId = "mul_boss_clear") {
+  questState = ensureQuestResets(questState);
+  questState.daily[questId] = true;
+  questState.stamps = Math.min(MAX_STAMPS, questState.stamps + 1);
+  if (questState.stamps >= MAX_STAMPS) {
+    questState.weekly.complete_stamps = true;
+  }
+  saveQuestState(questState);
+  renderQuestPage();
+}
+
+function resetDailyQuests() {
+  questState = ensureQuestResets(questState);
+  questState.stamps = Math.max(0, questState.stamps - 1);
+  if (questState.stamps === 0) {
+    questState.daily = {};
+  }
+  if (questState.stamps < MAX_STAMPS) {
+    questState.weekly.complete_stamps = false;
+  }
+  saveQuestState(questState);
+  renderQuestPage();
+}
+
+function completeWeeklyQuests() {
+  questState = ensureQuestResets(questState);
+  questState.stamps = MAX_STAMPS;
+  WEEKLY_QUESTS.forEach((q) => {
+    questState.weekly[q.id] = true;
+  });
+  saveQuestState(questState);
+  renderQuestPage();
+}
+
+function resetWeeklyQuests() {
+  questState = ensureQuestResets(questState);
+  questState.stamps = 0;
+  questState.weekly = {};
+  saveQuestState(questState);
+  renderQuestPage();
+}
+
+function renderQuestPage() {
+  questState = ensureQuestResets(questState);
+
+  document.querySelectorAll("#stamp-w-board .stamp-node").forEach((node) => {
+    const idx = Number(node.dataset.stampIndex);
+    node.classList.toggle("is-cleared", idx < questState.stamps);
+  });
+
+  const dailyListEl = document.getElementById("daily-quest-list");
+  if (dailyListEl) {
+    dailyListEl.innerHTML = DAILY_QUESTS.map((q) => {
+      const done = Boolean(questState.daily[q.id]);
+      return `
+        <li class="quest-item${done ? " is-completed" : ""}">
+          <span class="quest-checkbox" aria-hidden="true">${done ? "✓" : ""}</span>
+          <div class="quest-texts">
+            <span class="quest-text-line">${q.ko}</span>
+            <span class="quest-text-line">${q.en}</span>
+            <span class="quest-text-line">${q.ja}</span>
+          </div>
+        </li>
+      `;
+    }).join("");
+  }
+
+  const weeklyListEl = document.getElementById("weekly-quest-list");
+  if (weeklyListEl) {
+    weeklyListEl.innerHTML = WEEKLY_QUESTS.map((q) => {
+      const done = Boolean(questState.weekly[q.id]);
+      return `
+        <li class="quest-item${done ? " is-completed" : ""}">
+          <span class="quest-checkbox" aria-hidden="true">${done ? "✓" : ""}</span>
+          <div class="quest-texts">
+            <span class="quest-text-line">${q.ko}</span>
+            <span class="quest-text-line">${q.en}</span>
+            <span class="quest-text-line">${q.ja}</span>
+          </div>
+        </li>
+      `;
+    }).join("");
+  }
+}
 
 function syncDevNote() {
   const noteEl =
@@ -414,10 +592,6 @@ function getHeroSpec(role, tierIdx) {
   return ASSET_PATHS[role]?.[Math.max(0, Math.min((ASSET_PATHS[role]?.length || 1) - 1, tierIdx))] || {};
 }
 
-function getHeroDrawScale(role, tierIdx) {
-  return getHeroSpec(role, tierIdx).drawScale ?? 1;
-}
-
 function resolveHeroFrameEntry(role, tierIdx, motion, frame, tick) {
   const frames = getHeroFramesSafe(role, tierIdx);
   if (!frames || frames.length === 0) return null;
@@ -430,8 +604,6 @@ function resolveHeroFrameEntry(role, tierIdx, motion, frame, tick) {
     return { sprite: frames[idx], flipX: role === "princess" && spec.flipHitFrame !== false && idx === 11 };
   }
 
-  // 공주 시트(4x4, 1~16번 -> 0~15 인덱스) 전용 모션 매핑
-  // 1,2: 일반대기 / 3,4: 달리기 / 5,6: 타임업 / 7,8: 승리포즈 / 9,10,11: 일반마법공격 / 12: 피격(좌우반전) / 13,14,15,16: 3·5배수 스킬
   if (role === "princess") {
     if (motion === "enter") {
       const enterMap = [2, 3];
@@ -554,7 +726,6 @@ function drawHeroFromAsset(ctx, role, tierIdx, anchorX, groundY, targetH, motion
   const sheetScale = spec.drawScale ?? 1;
   const footOffset = spec.footOffsetPx ?? 0;
 
-  // 원본 스프라이트 가로·세로 비율을 그대로 유지하며 목표 높이에 맞춤
   const aspect = Math.max(0.25, sprite.width / Math.max(1, sprite.height));
   const maxWidth = role === "princess" ? targetH * 1.15 : targetH * 1.35;
   let dh = targetH * sheetScale;
@@ -564,7 +735,6 @@ function drawHeroFromAsset(ctx, role, tierIdx, anchorX, groundY, targetH, motion
     dh = dw / aspect;
   }
 
-  // 세로 화면 잘림 방지
   const topLimit = 6;
   const bottomLimit = PIXEL_H - 4;
   let dy = groundY - dh + footOffset;
@@ -922,6 +1092,10 @@ const subpageTitle = document.getElementById("subpage-title");
 const recordsBtn = document.getElementById("records-btn");
 const questBtn = document.getElementById("quest-btn");
 const subpageBackBtn = document.getElementById("subpage-back-btn");
+const questScreen = document.getElementById("quest-screen");
+const questBackBtn = document.getElementById("quest-back-btn");
+const questDevToggleBtn = document.getElementById("quest-dev-toggle-btn");
+const questDevPanel = document.getElementById("quest-dev-panel");
 const confirmScreen = document.getElementById("confirm-screen");
 const confirmYesBtn = document.getElementById("confirm-yes-btn");
 const confirmNoBtn = document.getElementById("confirm-no-btn");
@@ -1047,7 +1221,6 @@ function renderHeroSelectionPreviews() {
       : (spec.previewScale ?? spec.drawScale ?? 1);
     const footOffset = role === "knight" ? 6 : (spec.previewFootOffsetPx ?? spec.footOffsetPx ?? 0);
 
-    // 원본 프레임 비율을 유지하며 박스 내부에 잘리지 않게 맞춤
     const maxW = size - 10;
     const maxH = size - 10;
     const baseScale = Math.min(maxW / Math.max(1, sprite.width), maxH / Math.max(1, sprite.height));
@@ -2578,6 +2751,11 @@ function startBossDefeatSequence() {
   bossFinaleFireworkCount = 0;
   levelUpBeamAlpha = 0;
   levelUpFlashAlpha = 0;
+
+  if (selectedLevel === 3) {
+    completeDailyQuest("mul_boss_clear");
+  }
+
   gameState = "boss_defeat_fade";
   bossDefeatStartMs = performance.now();
 }
@@ -2745,10 +2923,17 @@ function goHome() {
   lockedHeroFrame = null;
   devPanel?.classList.add("hidden");
   devToggleBtn?.classList.remove("active");
+  questDevPanel?.classList.add("hidden");
+  questDevToggleBtn?.classList.remove("active");
   setPauseVisualState(false); updateComboBadge();
   heroX = HERO_BASE_X; heroYOffset = 0; heroScale = 1; activeMotion = null; motionFrame = 0;
   gameState = "start";
-  nextStageOverlay.classList.add("hidden"); confirmScreen.classList.add("hidden"); resultScreen.classList.add("hidden"); titleScreen.classList.add("hidden"); subpageScreen.classList.add("hidden");
+  nextStageOverlay.classList.add("hidden");
+  confirmScreen.classList.add("hidden");
+  resultScreen.classList.add("hidden");
+  titleScreen.classList.add("hidden");
+  subpageScreen.classList.add("hidden");
+  questScreen.classList.add("hidden");
   startScreen.classList.remove("hidden");
   syncBottomVersionLabel();
   syncDevNote();
@@ -2758,13 +2943,24 @@ function goHome() {
 function openSubpage(title) {
   subpageTitle.textContent = title;
   startScreen.classList.add("hidden");
+  questScreen.classList.add("hidden");
   subpageScreen.classList.remove("hidden");
+}
+
+function openQuestPage() {
+  renderQuestPage();
+  questDevPanel?.classList.add("hidden");
+  questDevToggleBtn?.classList.remove("active");
+  startScreen.classList.add("hidden");
+  subpageScreen.classList.add("hidden");
+  questScreen.classList.remove("hidden");
 }
 
 syncBottomVersionLabel();
 syncDevNote();
 renderTitleShowcase();
 renderHeroSelectionPreviews();
+renderQuestPage();
 
 titleScreen.addEventListener("click", () => {
   if (gameState === "title") {
@@ -2788,13 +2984,35 @@ document.querySelectorAll("#level-select .choice-btn").forEach((btn) => btn.addE
   selectedLevel = Number(btn.dataset.level);
 }));
 recordsBtn.addEventListener("click", () => openSubpage("TIME ATTACK RECORDS"));
-questBtn.addEventListener("click", () => openSubpage("QUEST"));
+questBtn.addEventListener("click", () => openQuestPage());
 subpageBackBtn.addEventListener("click", () => {
   subpageScreen.classList.add("hidden");
   startScreen.classList.remove("hidden");
   syncDevNote();
   renderHeroSelectionPreviews();
 });
+questBackBtn.addEventListener("click", () => {
+  questScreen.classList.add("hidden");
+  questDevPanel?.classList.add("hidden");
+  questDevToggleBtn?.classList.remove("active");
+  startScreen.classList.remove("hidden");
+  syncDevNote();
+  renderHeroSelectionPreviews();
+});
+questDevToggleBtn?.addEventListener("click", () => {
+  const isOpen = !questDevPanel.classList.toggle("hidden");
+  questDevToggleBtn.classList.toggle("active", isOpen);
+});
+questDevPanel?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".dev-btn");
+  if (!btn) return;
+  const action = btn.dataset.questDev;
+  if (action === "daily-complete") completeDailyQuest("mul_boss_clear");
+  else if (action === "daily-reset") resetDailyQuests();
+  else if (action === "weekly-complete") completeWeeklyQuests();
+  else if (action === "weekly-reset") resetWeeklyQuests();
+});
+
 document.getElementById("start-btn").addEventListener("click", () => {
   currentStage = 1; comboCount = attackCycleIndex = 0;
   startScreen.classList.add("hidden"); resizeBattleCanvas();
@@ -2958,10 +3176,20 @@ function updateScreen() {
   const totalQ = getStageTargetCount();
   const activeQ = stageQuestions[questionIndex - 1] || { text: currentQuestionText, answer: currentAnswer };
   const ansStr = userInput === "" ? "?" : userInput;
+  const modeSym = levelSymbols[selectedLevel] || "+";
 
-  stageInfo.textContent = `${levelSymbols[selectedLevel]} · STG ${currentStage}/${TOTAL_STAGES} · Q ${questionIndex}/${totalQ}`;
+  stageInfo.textContent = `[${modeSym}]MODE · STG ${currentStage}/${TOTAL_STAGES} · Q ${questionIndex}/${totalQ}`;
   updateMonsterCountUI();
-  progressDots.innerHTML = Array.from({ length: totalQ }, (_, i) => `<span class="${i + 1 < questionIndex ? "dot done" : i + 1 === questionIndex ? "dot current" : "dot"}"></span>`).join("");
+  progressDots.innerHTML = Array.from({ length: TOTAL_STAGES }, (_, i) => {
+    const stageNum = i + 1;
+    const isBossDot = stageNum === BOSS_STAGE;
+    const cls = [
+      "dot",
+      isBossDot ? "boss-dot" : "",
+      stageNum < currentStage ? "done" : stageNum === currentStage ? "current" : "",
+    ].filter(Boolean).join(" ");
+    return `<span class="${cls}"></span>`;
+  }).join("");
 
   if (activeQ.template) {
     questionDisplay.innerHTML = activeQ.template.replace("{?}", `<span id="answer-box">${ansStr}</span>`);
@@ -3053,7 +3281,7 @@ document.querySelectorAll(".key-btn").forEach((btn) => btn.addEventListener("cli
 }));
 
 function bindPressFeedback() {
-  const targets = document.querySelectorAll(".key-btn, .ctrl-btn, .choice-btn, .sub-action-btn, .primary-btn, .dev-pill-btn, .dev-btn");
+  const targets = document.querySelectorAll(".key-btn, .ctrl-btn, .choice-btn, .sub-action-btn, .primary-btn, .dev-pill-btn, .dev-btn, .quest-back-pill");
   targets.forEach((el) => {
     const pressOn = () => el.classList.add("is-pressed");
     const pressOff = () => el.classList.remove("is-pressed");

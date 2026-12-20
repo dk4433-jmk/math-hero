@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <title>Math Hero - The Quest</title>
-  <link rel="stylesheet" href="style.css?v=2.1.0" />
+  <link rel="stylesheet" href="style.css?v=2.3.0" />
 </head>
 <body>
   <div id="app">
@@ -26,12 +26,11 @@
         <ul class="dev-note-list">
           <li>보스전(STG 6)도입 완료.</li>
           <li>기사/공주 캐릭터 디자인, 모션 업데이트 완료.</li>
-          <li>퀘스트 기능 개발중.</li>
+          <li>퀘스트 개발 완료.</li>
           <li>구구단 순차 학습용 모드 개발중.</li>
           <li>타임 어택 개발중.</li>
         </ul>
       </div>
-
 
       <div class="home-main">
         <div class="home-header">
@@ -87,12 +86,88 @@
       </div>
     </div>
 
-    <!-- 1.2. Placeholder Subpage (Records / Quest) -->
+    <!-- 1.2. Placeholder Subpage (Records) -->
     <div id="subpage-screen" class="overlay hidden">
       <div class="subpage-card modern-panel">
         <h2 id="subpage-title" class="subpage-title">RECORDS</h2>
         <p class="wip-text">-제작중-</p>
         <button type="button" id="subpage-back-btn" class="secondary-btn">← BACK</button>
+      </div>
+    </div>
+
+    <!-- 1.3. Quest Page -->
+    <div id="quest-screen" class="overlay quest-overlay hidden">
+      <div class="quest-header">
+        <div class="quest-header-side">
+          <button type="button" id="quest-back-btn" class="quest-back-pill">← BACK</button>
+        </div>
+        <h2 class="quest-page-title">📜 QUEST</h2>
+        <div class="quest-header-side" aria-hidden="true"></div>
+      </div>
+
+      <!-- 스탬프 영역 (W 지그재그) -->
+      <section class="quest-stamp-section modern-panel" aria-label="Weekly stamp board">
+        <div class="stamp-meta-row">
+          <span class="stamp-section-label">WEEKLY STAMPS</span>
+        </div>
+
+        <div class="stamp-w-board" id="stamp-w-board">
+          <svg class="stamp-w-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <polyline points="10,24 30,76 50,24 70,76 90,24" />
+          </svg>
+          <div class="stamp-node stamp-pos-1" data-stamp-index="0">
+            <span class="stamp-num">1</span>
+            <span class="stamp-clear-mark">CLEAR</span>
+          </div>
+          <div class="stamp-node stamp-pos-2" data-stamp-index="1">
+            <span class="stamp-num">2</span>
+            <span class="stamp-clear-mark">CLEAR</span>
+          </div>
+          <div class="stamp-node stamp-pos-3" data-stamp-index="2">
+            <span class="stamp-num">3</span>
+            <span class="stamp-clear-mark">CLEAR</span>
+          </div>
+          <div class="stamp-node stamp-pos-4" data-stamp-index="3">
+            <span class="stamp-num">4</span>
+            <span class="stamp-clear-mark">CLEAR</span>
+          </div>
+          <div class="stamp-node stamp-pos-5" data-stamp-index="4">
+            <span class="stamp-num">5</span>
+            <span class="stamp-clear-mark">CLEAR</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 퀘스트 리스트 영역 (하나의 컨테이너 안에 일일 / 주간 분리) -->
+      <section class="quest-list-section modern-panel" aria-label="Quest lists">
+        <div class="quest-list-container">
+          <div class="quest-group">
+            <div class="quest-group-header">
+              <span class="quest-group-title">DAILY / 일일 퀘스트 / デイリー</span>
+            </div>
+            <ul class="quest-items" id="daily-quest-list"></ul>
+          </div>
+
+          <div class="quest-divider" aria-hidden="true"></div>
+
+          <div class="quest-group">
+            <div class="quest-group-header">
+              <span class="quest-group-title">WEEKLY / 주간 퀘스트 / ウィークリー</span>
+            </div>
+            <ul class="quest-items" id="weekly-quest-list"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 가장 하단: 퀘스트 개발자 버튼 & 히든 메뉴 -->
+      <div class="quest-dev-footer">
+        <div id="quest-dev-panel" class="hidden">
+          <button type="button" class="dev-btn" data-quest-dev="daily-complete">일일퀘스트 완성</button>
+          <button type="button" class="dev-btn" data-quest-dev="daily-reset">일일퀘스트 삭제</button>
+          <button type="button" class="dev-btn" data-quest-dev="weekly-complete">주간퀘스트 완성</button>
+          <button type="button" class="dev-btn" data-quest-dev="weekly-reset">주간퀘스트 삭제</button>
+        </div>
+        <button type="button" id="quest-dev-toggle-btn" class="dev-pill-btn" aria-label="Toggle quest developer menu">DEV</button>
       </div>
     </div>
 
@@ -141,16 +216,14 @@
         <button type="button" id="dev-toggle-btn" class="dev-pill-btn" aria-label="Toggle developer menu">DEV</button>
       </div>
 
-        <div id="dev-panel" class="hidden">
-          <button type="button" class="dev-btn" data-dev="stage-prev">STG-</button>
-          <button type="button" class="dev-btn" data-dev="stage-next">STG+</button>
-          <button type="button" class="dev-btn" data-dev="time-up">TIME UP</button>
-          <button type="button" class="dev-btn" data-dev="stage-clear">CLEAR</button>
-          <button type="button" class="dev-btn" data-dev="wrong-answer">MISS</button>
-          <button type="button" class="dev-btn" data-dev="hit-answer">HIT</button>
-        </div>
-
-
+      <div id="dev-panel" class="hidden">
+        <button type="button" class="dev-btn" data-dev="stage-prev">STG-</button>
+        <button type="button" class="dev-btn" data-dev="stage-next">STG+</button>
+        <button type="button" class="dev-btn" data-dev="time-up">TIME UP</button>
+        <button type="button" class="dev-btn" data-dev="stage-clear">CLEAR</button>
+        <button type="button" class="dev-btn" data-dev="wrong-answer">MISS</button>
+        <button type="button" class="dev-btn" data-dev="hit-answer">HIT</button>
+      </div>
 
       <div id="battle-stage">
         <canvas id="battle-canvas"></canvas>
@@ -166,7 +239,7 @@
     <section id="bottom-area">
       <div id="meta-strip">
         <div id="progress-dots"></div>
-        <div id="stage-info">+ · STG 1/6 · Q 1/10</div>
+        <div id="stage-info">[+]MODE · STG 1/6 · Q 1/10</div>
       </div>
 
       <div id="question-board" class="modern-panel">
@@ -217,8 +290,6 @@
             <span class="eraser-label">DEL</span>
           </button>
 
-
-
           <button type="button" class="key-btn">0</button>
           <button type="button" class="key-btn submit-btn" aria-label="Attack and submit">
             <svg class="attack-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -233,12 +304,12 @@
         </div>
       </div>
 
-      <div id="game-footer-credit" aria-label="Game credit">CRAFTED BY J.M.K · v2.1.0</div>
+      <div id="game-footer-credit" aria-label="Game credit">CRAFTED BY J.M.K · v2.3.0</div>
     </section>
 
     <div id="pause-dim-backdrop" class="hidden"></div>
   </div>
 
-  <script src="game.js?v=2.1.0"></script>
+  <script src="game.js?v=2.3.0"></script>
 </body>
 </html>
