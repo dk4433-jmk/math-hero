@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <title>Math Hero - The Quest</title>
-  <link rel="stylesheet" href="style.css?v=2.3.0" />
+  <link rel="stylesheet" href="style.css?v=2.4.6" />
 </head>
 <body>
   <div id="app">
@@ -105,7 +105,6 @@
         <div class="quest-header-side" aria-hidden="true"></div>
       </div>
 
-      <!-- 스탬프 영역 (W 지그재그) -->
       <section class="quest-stamp-section modern-panel" aria-label="Weekly stamp board">
         <div class="stamp-meta-row">
           <span class="stamp-section-label">WEEKLY STAMPS</span>
@@ -138,7 +137,6 @@
         </div>
       </section>
 
-      <!-- 퀘스트 리스트 영역 (하나의 컨테이너 안에 일일 / 주간 분리) -->
       <section class="quest-list-section modern-panel" aria-label="Quest lists">
         <div class="quest-list-container">
           <div class="quest-group">
@@ -159,7 +157,6 @@
         </div>
       </section>
 
-      <!-- 가장 하단: 퀘스트 개발자 버튼 & 히든 메뉴 -->
       <div class="quest-dev-footer">
         <div id="quest-dev-panel" class="hidden">
           <button type="button" class="dev-btn" data-quest-dev="daily-complete">일일퀘스트 완성</button>
@@ -209,7 +206,7 @@
     <!-- Top: Battle Stage (Fixed) -->
     <section id="top-area">
       <div id="hud-strip">
-        <div id="hero-gear">Lv.1 WOOD</div>
+        <div id="hero-gear">Lv.1 NOVICE</div>
         <div id="time-bar-wrap">
           <div id="time-bar"></div>
         </div>
@@ -282,10 +279,11 @@
           <button type="button" class="key-btn">9</button>
           <button type="button" class="key-btn action-btn" aria-label="Delete">
             <svg class="eraser-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M13.2 4.2L20.5 11.5L13.1 18.9H7.2L3.5 15.2L13.2 4.2Z" fill="#f472b6" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round" />
-              <path d="M10.4 7.3L17.4 14.3L14.6 17.1L7.6 10.1L10.4 7.3Z" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.3" stroke-linejoin="round" />
-              <path d="M13.3 5.6L19.1 11.4" stroke="#fbcfe8" stroke-width="1.3" stroke-linecap="round" />
-              <path d="M4.8 15.2L7.7 18.1H12.6L7.6 13.1L4.8 15.2Z" fill="#fda4af" stroke="#0f172a" stroke-width="1.2" stroke-linejoin="round" />
+              <path d="M15.4 3.6L20.4 8.6L10.2 18.8H5.4L3.2 16.6L15.4 3.6Z" fill="#f472b6" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round" />
+              <path d="M3.2 16.6L8.2 11.6L13.2 16.6L10.2 18.8H5.4L3.2 16.6Z" fill="#f8fafc" stroke="#0f172a" stroke-width="1.3" stroke-linejoin="round" />
+              <path d="M8.2 11.6L11.2 8.6L16.2 13.6L13.2 16.6L8.2 11.6Z" fill="#fde047" stroke="#0f172a" stroke-width="1.3" stroke-linejoin="round" />
+              <path d="M15.1 6.1L12.6 8.6" stroke="#fdf2f8" stroke-width="1.3" stroke-linecap="round" />
+              <path d="M12.5 18.8H19.5" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round" />
             </svg>
             <span class="eraser-label">DEL</span>
           </button>
@@ -304,12 +302,12 @@
         </div>
       </div>
 
-      <div id="game-footer-credit" aria-label="Game credit">CRAFTED BY J.M.K · v2.3.0</div>
+      <div id="game-footer-credit" aria-label="Game credit">CRAFTED BY J.M.K · v2.4.6</div>
     </section>
 
     <div id="pause-dim-backdrop" class="hidden"></div>
   </div>
 
-  <script src="game.js?v=2.3.0"></script>
+  <script src="game.js?v=2.4.6"></script>
 </body>
 </html>

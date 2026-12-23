@@ -181,7 +181,6 @@ button, .choice-btn, .key-btn {
   white-space: nowrap;
 }
 
-/* 스탬프 영역 */
 .quest-stamp-section {
   flex: 3 1 32%;
   min-height: 175px;
@@ -228,7 +227,6 @@ button, .choice-btn, .key-btn {
   stroke-dasharray: 3 2;
 }
 
-/* 원형 스탬프 슬롯 크기 50% 확대 */
 .stamp-node {
   position: absolute;
   width: clamp(81px, 21vw, 99px);
@@ -257,7 +255,6 @@ button, .choice-btn, .key-btn {
   line-height: 1;
 }
 
-/* 사각형 CLEAR 스탬프: 원형을 살짝 넘게 찍히는 크기 */
 .stamp-clear-mark {
   display: none;
   position: absolute;
@@ -291,7 +288,53 @@ button, .choice-btn, .key-btn {
   display: inline-block;
 }
 
-/* 퀘스트 리스트 영역: 단일 영역 안에 일일 / 주간 분리 */
+@keyframes stampSlamIn {
+  0% {
+    transform: translate(-50%, calc(-50% - 34px)) scale(1.48) rotate(-10deg);
+    opacity: 0.25;
+    box-shadow: 0 0 0 rgba(253, 224, 71, 0);
+  }
+  62% {
+    transform: translate(-50%, calc(-50% + 4px)) scale(0.92) rotate(2deg);
+    opacity: 1;
+    box-shadow: 0 0 24px rgba(253, 224, 71, 0.95), 0 0 14px rgba(74, 222, 128, 0.85);
+  }
+  82% {
+    transform: translate(-50%, calc(-50% - 2px)) scale(1.04) rotate(-1deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+    opacity: 1;
+    box-shadow: 0 0 14px rgba(34, 197, 94, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+}
+
+@keyframes stampMarkPop {
+  0% {
+    transform: rotate(-28deg) scale(1.7);
+    opacity: 0;
+  }
+  65% {
+    transform: rotate(-11deg) scale(0.92);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-14deg) scale(1);
+    opacity: 1;
+  }
+}
+
+.stamp-node.is-newly-stamped {
+  animation: stampSlamIn 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  border-color: #fde047;
+  z-index: 5;
+}
+
+.stamp-node.is-newly-stamped .stamp-clear-mark {
+  animation: stampMarkPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+  border-color: #fef08a;
+}
+
 .quest-list-section {
   flex: 7 1 68%;
   min-height: 0;
@@ -364,7 +407,25 @@ button, .choice-btn, .key-btn {
   box-shadow: 0 0 12px rgba(34, 197, 94, 0.25);
 }
 
-/* 커진 체크박스 */
+@keyframes questItemHighlight {
+  0% {
+    box-shadow: 0 0 0 0 rgba(253, 224, 71, 0.85);
+    border-color: #fde047;
+  }
+  60% {
+    box-shadow: 0 0 16px rgba(253, 224, 71, 0.65);
+    border-color: #fde047;
+  }
+  100% {
+    box-shadow: 0 0 12px rgba(34, 197, 94, 0.25);
+    border-color: #4ade80;
+  }
+}
+
+.quest-item.is-newly-completed {
+  animation: questItemHighlight 0.9s ease-out;
+}
+
 .quest-checkbox {
   flex: 0 0 32px;
   width: 32px;
@@ -386,7 +447,6 @@ button, .choice-btn, .key-btn {
   color: #052e16;
 }
 
-/* 한/영/일 동일 폰트 크기 및 굵기 유지 */
 .quest-texts {
   flex: 1 1 auto;
   min-width: 0;
@@ -403,7 +463,6 @@ button, .choice-btn, .key-btn {
   line-height: 1.25;
 }
 
-/* 가장 하단 퀘스트 개발자 버튼 & 히든 메뉴 */
 .quest-dev-footer {
   flex: 0 0 auto;
   display: flex;
@@ -652,6 +711,7 @@ button, .choice-btn, .key-btn {
 }
 
 .sub-action-btn {
+  position: relative;
   padding: 9px 10px;
   border-radius: 12px;
   border: 1px solid rgba(148, 163, 184, 0.28);
@@ -668,6 +728,19 @@ button, .choice-btn, .key-btn {
   transform: scale(0.96);
   background: #475569;
   border-color: #7dd3fc;
+}
+
+.quest-badge-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 2px solid #0f172a;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
+  pointer-events: none;
 }
 
 .subpage-card {
@@ -1062,7 +1135,7 @@ button, .choice-btn, .key-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   padding: 0;
   margin-bottom: var(--meta-list-gap);
   flex: 0 0 auto;
@@ -1070,15 +1143,18 @@ button, .choice-btn, .key-btn {
 
 #progress-dots {
   display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 6px;
+  padding: 3px 0;
 }
 
 .dot {
-  width: 24px;
+  width: 22px;
   height: 5px;
   border-radius: 999px;
   background: rgba(148, 163, 184, 0.25);
+  transition: width 0.16s ease, height 0.16s ease, background-color 0.16s ease;
 }
 
 .dot.done {
@@ -1086,7 +1162,12 @@ button, .choice-btn, .key-btn {
 }
 
 .dot.current {
+  width: 26px;
+  height: 6px;
   background: #38bdf8;
+  border: 1.5px solid #ffffff;
+  background-clip: padding-box;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
 }
 
 .dot.boss-dot {
@@ -1094,7 +1175,12 @@ button, .choice-btn, .key-btn {
 }
 
 .dot.boss-dot.current {
+  width: 26px;
+  height: 6px;
   background: #ef4444;
+  border: 1.5px solid #ffffff;
+  background-clip: padding-box;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
 }
 
 #stage-info {
@@ -1176,7 +1262,6 @@ button, .choice-btn, .key-btn {
   color: #f8fafc;
   background: rgba(15, 23, 42, 0.85);
   border: 1.5px solid rgba(56, 189, 248, 0.42);
-  box-shadow: none;
   font-weight: 700;
 }
 
@@ -1325,8 +1410,8 @@ button, .choice-btn, .key-btn {
 }
 
 .action-btn .eraser-icon {
-  width: clamp(28px, max(4.2dvh, min(44cqw, 48cqh)), 46px);
-  height: clamp(28px, max(4.2dvh, min(44cqw, 48cqh)), 46px);
+  width: clamp(32px, max(4.8dvh, min(46cqw, 50cqh)), 51px);
+  height: clamp(32px, max(4.8dvh, min(46cqw, 50cqh)), 51px);
   fill: none;
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
 }
