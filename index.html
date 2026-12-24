@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <title>Math Hero - The Quest</title>
-  <link rel="stylesheet" href="style.css?v=2.4.6" />
+  <link rel="stylesheet" href="style.css?v=2.4.7" />
 </head>
 <body>
   <div id="app">
@@ -21,11 +21,12 @@
 
     <!-- 1. Home / Select Screen -->
     <div id="start-screen" class="overlay home-overlay hidden">
-      <div class="dev-note modern-panel" aria-label="Developer note">
+      <div id="dev-note" class="dev-note modern-panel" aria-label="Developer note">
         <p class="dev-note-title">DEV NOTE</p>
         <ul class="dev-note-list">
-          <li>보스전(STG 6)도입 완료.</li>
+          <li>보스전(STG 6)도입완료.</li>
           <li>기사/공주 캐릭터 디자인, 모션 업데이트 완료.</li>
+          <li>몬스터 모션 업데이트 완료.</li>
           <li>퀘스트 개발 완료.</li>
           <li>구구단 순차 학습용 모드 개발중.</li>
           <li>타임 어택 개발중.</li>
@@ -86,11 +87,34 @@
       </div>
     </div>
 
-    <!-- 1.2. Placeholder Subpage (Records) -->
-    <div id="subpage-screen" class="overlay hidden">
+    <!-- 1.2. Records Subpage -->
+    <div id="subpage-screen" class="overlay records-overlay hidden">
       <div class="subpage-card modern-panel">
         <h2 id="subpage-title" class="subpage-title">RECORDS</h2>
-        <p class="wip-text">-제작중-</p>
+
+        <div class="records-boards">
+          <section class="record-board-card" aria-label="All Time Top 3">
+            <div class="record-board-header">
+              <span class="record-board-label">ALL TIME TOP 3</span>
+            </div>
+            <div id="record-all-list" class="record-list"></div>
+          </section>
+
+          <section class="record-board-card" aria-label="Month Top 5">
+            <div class="record-board-header">
+              <span class="record-board-label">MONTH TOP 5</span>
+            </div>
+            <div id="record-month-list" class="record-list"></div>
+          </section>
+
+          <section class="record-board-card record-week-card" aria-label="Week Top 10">
+            <div class="record-board-header">
+              <span class="record-board-label">WEEK TOP 10</span>
+            </div>
+            <div id="record-week-list" class="record-list week-scroll-list"></div>
+          </section>
+        </div>
+
         <button type="button" id="subpage-back-btn" class="secondary-btn">← BACK</button>
       </div>
     </div>
@@ -302,12 +326,12 @@
         </div>
       </div>
 
-      <div id="game-footer-credit" aria-label="Game credit">CRAFTED BY J.M.K · v2.4.6</div>
+      <div id="game-footer-credit" aria-label="Game credit">CRAFTED BY J.M.K · v2.4.7</div>
     </section>
 
     <div id="pause-dim-backdrop" class="hidden"></div>
   </div>
 
-  <script src="game.js?v=2.4.6"></script>
+  <script src="game.js?v=2.4.7"></script>
 </body>
 </html>
