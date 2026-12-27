@@ -1,6 +1,6 @@
-// Math Hero - The Quest v3.0.1
+// Math Hero - The Quest v3.0.3
 
-const APP_VERSION = "v3.0.1";
+const APP_VERSION = "v3.0.3";
 const TOTAL_STAGES = 6;
 const BOSS_STAGE = 6;
 const BOSS_MAX_HP = 10;
@@ -198,10 +198,13 @@ function normalizeRecordsStore(rawData) {
           monthKey: typeof r.monthKey === "string" && r.monthKey ? r.monthKey : getLocalMonthKey(new Date(r.recordedAt)),
           weekKey: typeof r.weekKey === "string" && r.weekKey ? r.weekKey : getLocalWeekKey(new Date(r.recordedAt)),
           seen: r.seen !== false,
+          clearedMonth: Boolean(r.clearedMonth),
+          clearedWeek: Boolean(r.clearedWeek),
         })),
       hasUnseenUpdate: false,
     };
   }
+
 
   if (rawData && typeof rawData === "object") {
     const list = Array.isArray(rawData.records) ? rawData.records : [];
@@ -216,6 +219,9 @@ function normalizeRecordsStore(rawData) {
         monthKey: typeof r.monthKey === "string" && r.monthKey ? r.monthKey : getLocalMonthKey(new Date(r.recordedAt)),
         weekKey: typeof r.weekKey === "string" && r.weekKey ? r.weekKey : getLocalWeekKey(new Date(r.recordedAt)),
         seen: Boolean(r.seen),
+        clearedMonth: Boolean(r.clearedMonth),
+        clearedWeek: Boolean(r.clearedWeek),
+
       }));
 
     const hasUnseen = typeof rawData.hasUnseenUpdate === "boolean"
@@ -306,8 +312,8 @@ function recordSixStageClear(elapsedMs) {
     hasUnseenUpdate: true,
   });
 
-  const overallRank = nextRecords.findIndex((r) => r.id === entryId) + 1;
-  pendingOutOfTop10PopupId = overallRank > 10 ? entryId : null;
+  // 10위권 제한 없이 모든 신규 기록에 대해 레코드 페이지 진입 시 1회 팝업 노출
+  pendingOutOfTop10PopupId = entryId;
   syncRecordsBadgeDot();
 }
 
@@ -319,14 +325,13 @@ function getFilteredTopRecords(boardType, limit) {
   const curWeek = getLocalWeekKey(nowDate);
 
   const filtered = boardType === "month"
-    ? all.filter((r) => r.monthKey === curMonth)
+    ? all.filter((r) => !r.clearedMonth && (r.monthKey || getLocalMonthKey(new Date(r.recordedAt))) === curMonth)
     : boardType === "week"
-      ? all.filter((r) => r.weekKey === curWeek)
+      ? all.filter((r) => !r.clearedWeek && (r.weekKey || getLocalWeekKey(new Date(r.recordedAt))) === curWeek)
       : all;
 
   return filtered.slice(0, limit);
 }
-
 function formatRecordSeconds(timeMs) {
   return `${(timeMs / 1000).toFixed(2)}s`;
 }
@@ -390,6 +395,66 @@ function renderRecordsBoard() {
     weekListEl.innerHTML = weekTop10.length ? weekTop10.map(renderRecordRowHTML).join("") : `<div class="record-empty">-</div>`;
   }
 }
+
+const deleteMwRecordsBtn = document.getElementById("btn-delete-mw-records");
+const recordConfirmModal = document.getElementById("record-confirm-modal");
+const confirmOBtn = document.getElementById("btn-confirm-o");
+const confirmXBtn = document.getElementById("btn-confirm-x");
+
+function openRecordConfirmModal() {
+  recordConfirmModal?.classList.remove("hidden");
+}
+
+function closeRecordConfirmModal() {
+  recordConfirmModal?.classList.add("hidden");
+}
+
+function clearMonthlyAndWeeklyRecords() {
+  const store = loadTimeAttackStore();
+  const nowDate = new Date();
+  const curMonth = getLocalMonthKey(nowDate);
+  const curWeek = getLocalWeekKey(nowDate);
+
+  const updatedRecords = store.records.map((rec) => {
+    const recDate = new Date(rec.recordedAt);
+    const recMonth = rec.monthKey || getLocalMonthKey(recDate);
+    const recWeek = rec.weekKey || getLocalWeekKey(recDate);
+
+    return {
+      ...rec,
+      clearedMonth: Boolean(rec.clearedMonth) || recMonth === curMonth,
+      clearedWeek: Boolean(rec.clearedWeek) || recWeek === curWeek,
+    };
+  });
+
+  saveTimeAttackStore({
+    records: updatedRecords,
+    hasUnseenUpdate: updatedRecords.some((rec) => !rec.seen),
+  });
+
+  syncRecordsBadgeDot();
+  renderRecordsBoard();
+}
+
+
+deleteMwRecordsBtn?.addEventListener("click", () => {
+  openRecordConfirmModal();
+});
+
+confirmOBtn?.addEventListener("click", () => {
+  clearMonthlyAndWeeklyRecords();
+  closeRecordConfirmModal();
+});
+
+confirmXBtn?.addEventListener("click", () => {
+  closeRecordConfirmModal();
+});
+
+recordConfirmModal?.addEventListener("click", (e) => {
+  if (e.target === recordConfirmModal) {
+    closeRecordConfirmModal();
+  }
+});
 
 // ==================== QUEST SYSTEM HELPERS ====================
 function getLocalDayKey(date = new Date()) {
@@ -3431,3 +3496,28 @@ function tryShowPendingOutOfTop10PopupOnce() {
   if (slotEl) slotEl.innerHTML = renderRecordRowHTML(sortedAll[idx], idx);
   popup.classList.remove("hidden");
 }
+function resumeGameFromPause() {
+  if (!isPaused || gameState !== "playing" || isAnimating) return;
+  isPaused = false;
+  wasPausedBeforeConfirm = false;
+  timeAttackLastTickMs = performance.now();
+  if (stageIntroActive) stageIntroLastNowMs = performance.now();
+  setPauseVisualState(false);
+}
+
+function bindPauseBackdropDismiss() {
+  const handleDismiss = (e) => {
+    if (!isPaused || gameState !== "playing" || isAnimating) return;
+    if (e.target && typeof e.target.closest === "function" && e.target.closest("#pause-btn")) {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    resumeGameFromPause();
+  };
+
+  document.addEventListener("pointerdown", handleDismiss, true);
+  document.addEventListener("click", handleDismiss, true);
+}
+
+bindPauseBackdropDismiss();

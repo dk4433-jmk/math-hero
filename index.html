@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <title>Math Hero - The Quest</title>
-  <link rel="stylesheet" href="style.css?v=3.0.1" />
+  <link rel="stylesheet" href="style.css?v=3.0.3" />
 </head>
 <body>
   <div id="app">
@@ -87,37 +87,45 @@
       </div>
     </div>
 
-    <!-- 1.2. Records Subpage -->
-    <div id="subpage-screen" class="overlay records-overlay hidden">
-      <div class="subpage-card modern-panel">
-        <h2 id="subpage-title" class="subpage-title">RECORDS</h2>
-
-        <div class="records-boards">
-          <section class="record-board-card" aria-label="All Time Top 3">
-            <div class="record-board-header">
-              <span class="record-board-label">ALL TIME TOP 3</span>
-            </div>
-            <div id="record-all-list" class="record-list"></div>
-          </section>
-
-          <section class="record-board-card" aria-label="Month Top 5">
-            <div class="record-board-header">
-              <span class="record-board-label">MONTH TOP 5</span>
-            </div>
-            <div id="record-month-list" class="record-list"></div>
-          </section>
-
-          <section class="record-board-card record-week-card" aria-label="Week Top 10">
-            <div class="record-board-header">
-              <span class="record-board-label">WEEK TOP 10</span>
-            </div>
-            <div id="record-week-list" class="record-list week-scroll-list"></div>
-          </section>
+  <!-- 1.2. Records Subpage -->
+   <div id="subpage-screen" class="overlay records-overlay hidden">
+     <div class="subpage-card modern-panel">
+       <!-- RECORDS 헤더 버튼 -->
+        <div class="records-header">
+          <h2 id="subpage-title" class="subpage-title">RECORDS</h2>
+          <button id="btn-delete-mw-records" class="records-delete-btn" type="button">
+            CLEAR
+          </button>
         </div>
 
-        <button type="button" id="subpage-back-btn" class="secondary-btn">← BACK</button>
-      </div>
-    </div>
+
+       <div class="records-boards">
+         <section class="record-board-card" aria-label="All Time Top 3">
+           <div class="record-board-header">
+             <span class="record-board-label">ALL TIME TOP 3</span>
+           </div>
+           <div id="record-all-list" class="record-list"></div>
+         </section>
+
+         <section class="record-board-card" aria-label="Month Top 5">
+           <div class="record-board-header">
+             <span class="record-board-label">MONTH TOP 5</span>
+           </div>
+           <div id="record-month-list" class="record-list"></div>
+         </section>
+
+         <section class="record-board-card record-week-card" aria-label="Week Top 10">
+           <div class="record-board-header">
+             <span class="record-board-label">WEEK TOP 10</span>
+           </div>
+           <div id="record-week-list" class="record-list week-scroll-list"></div>
+         </section>
+       </div>
+
+       <button type="button" id="subpage-back-btn" class="secondary-btn">← BACK</button>
+     </div>
+   </div>
+
 
     <!-- 1.3. Quest Page -->
     <div id="quest-screen" class="overlay quest-overlay hidden">
@@ -221,10 +229,16 @@
             <span class="cta-icon">↻</span>
             <span class="cta-sub">RETRY</span>
           </button>
-          <button type="button" id="home-btn" class="home-danger-btn hidden">
-            <span class="cta-icon">⌂</span>
-            <span class="cta-sub">HOME</span>
-          </button>
+            <button type="button" id="home-btn" class="home-danger-btn hidden">
+              <span class="cta-icon">
+                <svg class="home-btn-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                  <path d="M12 3.2L3 10.6v1.4h2v8h5v-6h4v6h5v-8h2v-1.4L12 3.2z"/>
+                </svg>
+              </span>
+              <span class="cta-sub">HOME</span>
+            </button>
+
+
         </div>
       </div>
     </div>
@@ -285,43 +299,63 @@
           </svg>
         </button>
         <button type="button" id="quit-btn" class="ctrl-btn danger" aria-label="Quit to home">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"></path>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 10.5L12 3l9 7.5"/>
+              <path d="M5 9.5V20h5v-6h4v6h5V9.5"/>
           </svg>
         </button>
+
       </div>
 
-      <div id="keypad-row">
+     <div id="keypad-row">
         <div id="keypad" role="group" aria-label="Number keypad">
-          <button type="button" class="key-btn">7</button>
-          <button type="button" class="key-btn">8</button>
-          <button type="button" class="key-btn">9</button>
-          <button type="button" class="key-btn">4</button>
-          <button type="button" class="key-btn">5</button>
-          <button type="button" class="key-btn">6</button>
           <button type="button" class="key-btn">1</button>
           <button type="button" class="key-btn">2</button>
           <button type="button" class="key-btn">3</button>
+          <button type="button" class="key-btn">4</button>
+          <button type="button" class="key-btn">5</button>
+          <button type="button" class="key-btn">6</button>
+          <button type="button" class="key-btn">7</button>
+          <button type="button" class="key-btn">8</button>
+          <button type="button" class="key-btn">9</button>
           <button type="button" class="key-btn action-btn" aria-label="Backspace">
-            <span class="btn-icon">✎</span>
+            <span class="btn-icon">
+              <img src="./assets/button/backspace_btn.png" alt="" class="key-icon-img" />
+            </span>
             <span class="btn-sub">DEL</span>
           </button>
           <button type="button" class="key-btn">0</button>
           <button type="button" class="key-btn submit-btn" aria-label="Submit">
-            <span class="btn-icon">⚔</span>
+            <span class="btn-icon">
+              <img src="./assets/button/submit_btn.png" alt="" class="key-icon-img" />
+            </span>
             <span class="btn-sub">ATK</span>
           </button>
         </div>
       </div>
+
     </section>
 
     <div id="pause-dim-backdrop" class="hidden" aria-hidden="true"></div>
 
     <div id="pause-overlay" class="hidden">PAUSED</div>
-    <div id="game-footer-credit">CRAFTED BY J.M.K · v3.0.1</div>
+    <div id="game-footer-credit">CRAFTED BY J.M.K · v3.0.3</div>
   </div>
 
-  <script src="game.js?v=3.0.1"></script>
+ <!-- O / X 확인 팝업 -->
+<div id="record-confirm-modal" class="confirm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="record-confirm-title">
+  <div class="confirm-modal-card">
+    <p id="record-confirm-title" class="confirm-modal-title">CLEAR RECORDS</p>
+    <p class="confirm-modal-desc">Clear monthly and weekly records?</p>
+    <div class="confirm-ox-actions">
+      <button id="btn-confirm-o" class="ox-btn ox-btn-o" type="button" aria-label="Yes (O)">O</button>
+      <button id="btn-confirm-x" class="ox-btn ox-btn-x" type="button" aria-label="No (X)">X</button>
+    </div>
+  </div>
+</div>
+
+  <script src="game.js?v=3.0.3"></script>
+
   <script>
     (() => {
       const app = document.getElementById("app");

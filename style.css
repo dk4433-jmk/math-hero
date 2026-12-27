@@ -938,9 +938,21 @@ button, .choice-btn, .key-btn {
 }
 
 .home-danger-btn .cta-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 22px;
   line-height: 1;
 }
+
+.home-btn-icon {
+  width: 22px;
+  height: 22px;
+  display: block;
+  flex-shrink: 0;
+  color: #ffffff;
+}
+
 
 .home-danger-btn .cta-sub {
   font-size: 15px;
@@ -1262,13 +1274,15 @@ button, .choice-btn, .key-btn {
   align-items: center;
   justify-content: center;
   z-index: 30;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
   background: rgba(2, 6, 15, 0.72);
   color: #fde047;
   font-size: 32px;
   font-weight: 900;
   letter-spacing: 0.14em;
 }
+
 
 #bottom-area {
   width: 100%;
@@ -1421,9 +1435,10 @@ button, .choice-btn, .key-btn {
 }
 
 #battle-controls {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 60px;
   padding: 0;
   margin-top: var(--control-gap);
   margin-bottom: var(--control-gap);
@@ -1434,7 +1449,7 @@ button, .choice-btn, .key-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
+  width: clamp(88px, 24vw, 108px);
   height: clamp(36px, 4.4dvh, 44px);
   border-radius: 11px;
   border: 1px solid rgba(148, 163, 184, 0.28);
@@ -1496,6 +1511,34 @@ button, .choice-btn, .key-btn {
   gap: 2px;
 }
 
+.pixel-key-svg {
+  width: 48px;
+  height: 48px;
+  display: block;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.key-icon-img {
+  width: 48px !important;
+  height: 48px !important;
+  max-width: 48px !important;
+  max-height: 48px !important;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  display: block;
+  flex: 0 0 48px;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.key-btn {
+  overflow: hidden;
+}
+
 .key-btn:active,
 .key-btn.is-pressed {
   transform: scale(0.96);
@@ -1509,15 +1552,14 @@ button, .choice-btn, .key-btn {
 }
 
 .key-btn .btn-sub {
-  font-size: clamp(9.5px, 1.4dvh, 11.5px);
-  font-weight: 800;
-  letter-spacing: 1.4px;
+  font-size: clamp(5px, 0.72dvh, 6px);
+  letter-spacing: 0.8px;
   line-height: 1;
+  flex-shrink: 0;
 }
 
 .action-btn {
-  background: linear-gradient(180deg, rgba(51, 65, 85, 0.94) 0%, rgba(30, 41, 59, 0.98) 100%);
-  color: #fde047;
+  color: #f8fafc;
 }
 
 .submit-btn {
@@ -1642,7 +1684,7 @@ button, .choice-btn, .key-btn {
  }
 
 
-@media (max-height: 760px) {
+ @media (max-height: 760px) {}
   #app {
     --top-safe-pad: 14px;
     --battle-stage-h: clamp(112px, 15.5dvh, 146px);
@@ -1710,4 +1752,113 @@ button, .choice-btn, .key-btn {
   color: #94a3b8;
  }
 
+.records-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
 }
+
+.records-header .subpage-title {
+  margin: 0;
+  text-align: left;
+  flex: 1 1 auto;
+}
+
+.records-delete-btn {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
+}
+
+.records-delete-btn:hover {
+  background: rgba(239, 68, 68, 0.28);
+  border-color: rgba(248, 113, 113, 0.75);
+  color: #fee2e2;
+}
+
+.records-delete-btn:active {
+  transform: scale(0.96);
+}
+
+.confirm-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(5, 9, 18, 0.76);
+  backdrop-filter: blur(4px);
+}
+
+.confirm-modal.hidden {
+  display: none !important;
+}
+
+.confirm-modal-card {
+  width: 100%;
+  max-width: 310px;
+  padding: 22px 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: #131b2c;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+  text-align: center;
+}
+
+.confirm-modal-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 900;
+  color: #fde047;
+}
+
+.confirm-modal-desc {
+  margin: 0 0 20px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.confirm-ox-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.ox-btn {
+  height: 46px;
+  border-radius: 12px;
+  font-size: 19px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ox-btn:active {
+  transform: scale(0.96);
+}
+
+.ox-btn-o {
+  border: 1px solid rgba(74, 222, 128, 0.5);
+  background: rgba(34, 197, 94, 0.2);
+  color: #86efac;
+}
+
+.ox-btn-x {
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+}
+
