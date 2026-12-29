@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <title>Math Hero - The Quest</title>
-  <link rel="stylesheet" href="style.css?v=3.0.3" />
+  <link rel="stylesheet" href="style.css?v=4.0.0" />
 </head>
 <body>
   <div id="app">
@@ -73,6 +73,11 @@
               <span class="btn-sub">DIV</span>
             </button>
           </div>
+          <div class="mode-divider" aria-hidden="true"></div>
+            <button type="button" id="gugudan-mode-btn" class="choice-btn gugudan-wide-btn">
+                <span class="btn-icon gugudan-sym">1×1 → 9×9</span>
+                <span class="btn-sub">TRAINING</span>
+            </button>
         </div>
 
         <div class="extra-menu-row">
@@ -339,7 +344,7 @@
     <div id="pause-dim-backdrop" class="hidden" aria-hidden="true"></div>
 
     <div id="pause-overlay" class="hidden">PAUSED</div>
-    <div id="game-footer-credit">CRAFTED BY J.M.K · v3.0.3</div>
+    <div id="game-footer-credit">CRAFTED BY J.M.K · v4.0.0</div>
   </div>
 
  <!-- O / X 확인 팝업 -->
@@ -354,7 +359,57 @@
   </div>
 </div>
 
-  <script src="game.js?v=3.0.3"></script>
+<!-- 구구단 학습모드 팝업 (모달 영역) -->
+<div id="gugudan-modal" class="confirm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="gugudan-modal-title">
+  <div class="confirm-modal-card gugudan-modal-card">
+    <p id="gugudan-modal-title" class="confirm-modal-title">TRAINING</p>
+
+    <div class="gugudan-menu-stack">
+      <button type="button" id="btn-gugudan-seq" class="gugudan-option-btn">
+        <span class="btn-icon gugudan-sym">1×1 → 9×9</span>
+        <span class="gugudan-sub"><span class="gugudan-sub-icon">→</span>ORDER</span>
+      </button>
+
+      <button type="button" id="btn-gugudan-rand" class="gugudan-option-btn">
+        <span class="btn-icon gugudan-sym">? × ?</span>
+        <span class="gugudan-sub"><span class="gugudan-sub-icon">⇄</span>RANDOM</span>
+      </button>
+
+     <button type="button" id="btn-gugudan-select-toggle" class="gugudan-option-btn" aria-expanded="false" aria-controls="gugudan-dan-accordion">
+         <span class="btn-icon gugudan-sym">1~9 <span class="gugudan-arrow">▼</span></span>
+         <span class="gugudan-sub">
+            <svg class="gugudan-sub-icon gugudan-target-svg" viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6" />
+                <circle cx="8" cy="8" r="2.1" fill="currentColor" />
+            </svg>
+             SELECT
+         </span>
+     </button>
+
+
+      <div id="gugudan-dan-accordion" class="gugudan-accordion hidden">
+        <div class="gugudan-dan-list">
+          <button type="button" class="gugudan-dan-btn" data-dan="1">1 × 1</button>
+          <button type="button" class="gugudan-dan-btn" data-dan="2">2 × 1</button>
+          <button type="button" class="gugudan-dan-btn" data-dan="3">3 × 1</button>
+          <button type="button" class="gugudan-dan-btn" data-dan="4">4 × 1</button>
+          <button type="button" class="gugudan-dan-btn" data-dan="5">5 × 1</button>
+          <button type="button" class="gugudan-dan-btn" data-dan="6">6 × 1</button>
+          <button type="button" class="gugudan-dan-btn" data-dan="7">7 × 1</button>
+          <button type="button" class="gugudan-dan-btn" data-dan="8">8 × 1</button>
+          <button type="button" class="gugudan-dan-btn" data-dan="9">9 × 1</button>
+        </div>
+      </div>
+    </div>
+
+    <button type="button" id="btn-gugudan-close" class="secondary-btn gugudan-close-btn">
+      CLOSE
+    </button>
+  </div>
+</div>
+
+
+  <script src="game.js?v=4.0.0"></script>
 
   <script>
     (() => {

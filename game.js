@@ -1,6 +1,6 @@
-// Math Hero - The Quest v3.0.3
+// Math Hero - The Quest v4.0.0
 
-const APP_VERSION = "v3.0.3";
+const APP_VERSION = "v4.1.4";
 const TOTAL_STAGES = 6;
 const BOSS_STAGE = 6;
 const BOSS_MAX_HP = 10;
@@ -45,7 +45,7 @@ const DEV_NOTE_LINES = [
   "몬스터 모션 업데이트 완료.",
   "퀘스트 개발 완료.",
   "타임 어택 개발 완료.",
-  "구구단 순차 학습용 모드 개발중.",
+  "구구단 트레이닝 모드 개발중.",
 ];
 
 const PRINCESS_SHEET_BASE = {
@@ -152,6 +152,8 @@ let levelUpStartMs = 0, levelUpReadyStartMs = 0, levelUpFlashAlpha = 0, levelUpB
 let monsterHitIndex = -1, monsterHitTimer = 0, scrollX = 0, animTick = 0, pixelW = 420;
 let sparks = [], effects = [], magicProjectiles = [], chargeOrbs = [], activeBeams = [];
 let skillPopupTimer = null, bannerTimer = null, stampAnimDelayTimer = null, modeSymbolAnimTimer = null;
+let selectVictoryAnimActive = false;
+let selectVictoryStartMs = 0;
 
 function resetCutsceneFlags() {
   lockedHeroFrame = null;
@@ -290,6 +292,17 @@ function markAllRecordsAsSeen() {
 }
 
 function recordSixStageClear(elapsedMs) {
+  if (isTrainingMode) {
+    if (trainingSubMode === "order") {
+      if (currentStage < 9) {
+        setupTrainingStage(currentStage + 1, true);
+      } else {
+        gameState = "clear";
+        showResult("clear");
+      }
+    }
+    return;
+  }
   if (clearRecordedForRun) return;
   clearRecordedForRun = true;
   const store = loadTimeAttackStore();
@@ -316,7 +329,6 @@ function recordSixStageClear(elapsedMs) {
   pendingOutOfTop10PopupId = entryId;
   syncRecordsBadgeDot();
 }
-
 
 function getFilteredTopRecords(boardType, limit) {
   const all = sortTimeAttackRecords(loadTimeAttackRecords());
@@ -560,6 +572,7 @@ function syncQuestBadgeDot() {
 }
 
 function completeDailyQuest(questId = "mul_boss_clear") {
+  if (isTrainingMode) return;
   questState = ensureQuestResets(questState);
   if (questState.daily[questId]) {
     syncQuestBadgeDot();
@@ -783,8 +796,9 @@ function initModeSymbolFeedback() {
   modeSymbolAnimTimer = setInterval(applyFrames, 520);
 }
 
-const isBossStage = (stage = currentStage) => stage === BOSS_STAGE;
-const getStageTargetCount = (stage = currentStage) => (isBossStage(stage) ? BOSS_MAX_HP : MONSTERS_PER_STAGE);
+const isBossStage = (stage = currentStage) => !isTrainingMode && stage === BOSS_STAGE;
+const getStageTargetCount = (stage = currentStage) =>
+  isTrainingMode ? 9 : isBossStage(stage) ? BOSS_MAX_HP : MONSTERS_PER_STAGE;
 
 function hasMissingAssets() {
   const heroOk = loadedSheets[selectedHero]?.some((slot) => Array.isArray(slot) && slot.length > 0);
@@ -1546,18 +1560,19 @@ function drawLevelUpRankBanner(ctx, now, auraColor) {
   const elapsed = Math.max(0, now - levelUpRankBannerStartMs);
   const bobY = Math.sin(elapsed * 0.011) * 4.5;
   const bx = Math.round(pixelW * 0.5), by = Math.round(23 + bobY);
+  const bannerLabel = isTrainingMode ? trainingCutsceneBannerText : "RANK UP";
 
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = "900 16px sans-serif";
   ctx.fillStyle = "#090d16";
-  ctx.fillText("RANK UP", bx + 1.5, by + 1.5);
+  ctx.fillText(bannerLabel, bx + 1.5, by + 1.5);
   ctx.strokeStyle = auraColor || "#f97316";
   ctx.lineWidth = 2.5;
-  ctx.strokeText("RANK UP", bx, by);
+  ctx.strokeText(bannerLabel, bx, by);
   ctx.fillStyle = "#fde047";
-  ctx.fillText("RANK UP", bx, by);
+  ctx.fillText(bannerLabel, bx, by);
   ctx.restore();
 }
 
@@ -1694,7 +1709,7 @@ function triggerStageBanner(stage) {
   stageBanner.classList.remove("hidden", "stage-normal-anim", "boss-stage-anim");
   void stageBanner.offsetWidth;
 
-  const isBoss = stage === BOSS_STAGE;
+  const isBoss = !isTrainingMode && stage === BOSS_STAGE;
   stageBanner.textContent = isBoss ? "- BOSS STAGE -" : `- STAGE ${stage} -`;
   stageBanner.classList.add(isBoss ? "boss-stage-anim" : "stage-normal-anim");
   bannerTimer = setTimeout(() => {
@@ -1704,9 +1719,22 @@ function triggerStageBanner(stage) {
   }, isBoss ? 3000 : 4000);
 }
 
-function renderHeroSelectionPreviews() {
+let heroPreviewAnimId = 0;
+let heroPreviewFrameToggle = false;
+let heroPreviewLastToggleMs = 0;
+
+function renderHeroSelectionPreviews(now = performance.now()) {
   const canvases = document.querySelectorAll(".hero-preview-canvas");
-  const size = 96, baselineY = size - 5;
+  const size = 96;
+  const baselineY = size - 5;
+
+  if (!heroPreviewLastToggleMs) {
+    heroPreviewLastToggleMs = now;
+  }
+  if (now - heroPreviewLastToggleMs >= 200) {
+    heroPreviewFrameToggle = !heroPreviewFrameToggle;
+    heroPreviewLastToggleMs = now;
+  }
 
   canvases.forEach((cvs) => {
     const role = cvs.dataset.heroPreview;
@@ -1718,12 +1746,20 @@ function renderHeroSelectionPreviews() {
 
     const frames = loadedSheets[role]?.[0];
     if (!frames?.length) {
-      drawPixelHeroFallback(ctx, role, 0, size * 0.5, Math.min(size - 1, baselineY + (role === "knight" ? 6 : 0)), role === "knight" ? 86 : 78, 1);
+      drawPixelHeroFallback(
+        ctx,
+        role,
+        0,
+        size * 0.5,
+        Math.min(size - 1, baselineY + (role === "knight" ? 6 : 0)),
+        role === "knight" ? 86 : 78,
+        1
+      );
       return;
     }
 
     const spec = getHeroSpec(role, 0);
-    const frameIdx = isSelected ? (Math.floor(animTick / 12) % 2) : 0;
+    const frameIdx = isSelected ? (heroPreviewFrameToggle ? 1 : 0) : 0;
     const sprite = frames[frameIdx % frames.length];
     const heroBoost = role === "knight" ? 1.21 : (spec.previewScale ?? spec.drawScale ?? 1);
     const footOffset = role === "knight" ? 6 : (spec.previewFootOffsetPx ?? spec.footOffsetPx ?? 0);
@@ -1737,6 +1773,22 @@ function renderHeroSelectionPreviews() {
     const dy = Math.max(2, Math.round(Math.min(size - 2, baselineY + footOffset) - dh));
     ctx.drawImage(sprite, dx, dy, dw, dh);
   });
+
+  const isStartVisible = startScreen && !startScreen.classList.contains("hidden");
+  if (isStartVisible || gameState === "start") {
+    heroPreviewAnimId = requestAnimationFrame(renderHeroSelectionPreviews);
+  } else {
+    heroPreviewAnimId = 0;
+  }
+}
+
+function startHeroPreviewLoop() {
+  if (heroPreviewAnimId) {
+    cancelAnimationFrame(heroPreviewAnimId);
+    heroPreviewAnimId = 0;
+  }
+  heroPreviewLastToggleMs = performance.now();
+  heroPreviewAnimId = requestAnimationFrame(renderHeroSelectionPreviews);
 }
 
 function setPauseVisualState(paused) {
@@ -1794,7 +1846,10 @@ function getTopLayerMonsterIndex() {
 }
 
 function getApproachOffset() {
-  if (typeof lockedApproachOffset === "number") return lockedApproachOffset;
+  if (isTrainingMode) {
+  return 0;
+   }
+    if (typeof lockedApproachOffset === "number") return lockedApproachOffset;
   const elapsed = 1 - Math.max(0, Math.min(1, timeLeft / STAGE_TIME_LIMIT));
   return Math.round(Math.pow(elapsed, 1.15) * Math.max(0, pixelW - 39 - (HERO_BASE_X + 57)));
 }
@@ -1880,6 +1935,24 @@ function stopResultLoop() {
 function renderResultFrame() {
   const theme = WORLD_THEMES[resultTierIdx % WORLD_THEMES.length];
   resultCtx.clearRect(0, 0, 210, 126);
+
+  if (isTrainingMode && trainingSubMode === "select") {
+    resultCtx.fillStyle = theme.sky;
+    resultCtx.fillRect(0, 0, 210, 126);
+    resultCtx.fillStyle = theme.dirtDark;
+    resultCtx.fillRect(0, 108, 210, 18);
+    resultCtx.fillStyle = theme.grassTop;
+    resultCtx.fillRect(0, 93, 210, GRASS_THICKNESS);
+
+    const winFrames = resultHeroType === "princess" ? [6, 7] : [4, 9];
+    const frameIdx = winFrames[Math.floor(animTick / 12) % winFrames.length];
+    const prevLocked = lockedHeroFrame;
+    lockedHeroFrame = frameIdx;
+    drawHeroFromAsset(resultCtx, resultHeroType, resultTierIdx, 105, 102, 78, "victory", frameIdx, animTick);
+    lockedHeroFrame = prevLocked;
+    return;
+  }
+
   resultCtx.fillStyle = resultIsTimeout ? "#270c10" : theme.sky;
   resultCtx.fillRect(0, 0, 210, 126);
   resultCtx.fillStyle = theme.dirtDark;
@@ -1944,24 +2017,104 @@ function updateStageIntroRunFrame(now) {
   }
 }
 
-function completeLevelUpCutsceneAndExit(now) {
+function completeLevelUpCutsceneAndExit(now, skipReadyExit = false) {
   clearLevelUpVisualEffects();
   levelUpRankBannerActive = false;
   lockedHeroFrame = null;
   levelUpUseNextTier = true;
   heroYOffset = 0;
   heroScale = 1.0;
+  nextStageOverlay.classList.add("hidden");
+
+  if (skipReadyExit) {
+    advanceToNextTrainingOrStage();
+    return;
+  }
+
   activeMotion = selectedHero === "princess" ? "exit" : "run";
   gameState = "levelup_ready";
   levelUpReadyStartMs = now;
-  nextStageOverlay.classList.add("hidden");
 }
+
 
 function updateLevelUpCutsceneFrame(now) {
   const elapsed = Math.max(0, now - levelUpStartMs);
-  const nextTierIdx = Math.min(HERO_TIERS[selectedHero].length - 1, currentStage);
+  const trainSpec = isTrainingMode && (trainingSubMode === "order" || trainingSubMode === "select")
+  ? getTrainingOrderSpec(currentStage)
+  : null;
+  const isRankHoldOnly = Boolean(trainSpec && !trainSpec.rankUpOnClear);
+  const nextTierIdx = trainSpec
+    ? (trainSpec.rankUpOnClear ? trainSpec.nextTierIdx : trainSpec.startTierIdx)
+    : Math.min(HERO_TIERS[selectedHero].length - 1, currentStage);
   const nextTier = HERO_TIERS[selectedHero][nextTierIdx];
   const centerX = Math.round(pixelW * 0.5);
+
+  lockedHeroFrame = null;
+
+  // 랭크 유지 스테이지(3, 5, 7단): 중앙 이동 -> 승리포즈(이펙트 포함) -> 우측 퇴장 후 바로 다음 단 전환
+  if (isRankHoldOnly) {
+    const moveEndMs = 550;
+    const victoryEndMs = moveEndMs + 1150;
+    const exitEndMs = victoryEndMs + 650;
+
+    levelUpRankBannerActive = false;
+    levelUpUseNextTier = false;
+    heroYOffset = 0;
+    heroScale = 1.0;
+
+    if (elapsed < moveEndMs) {
+      clearLevelUpVisualEffects();
+      heroX = HERO_BASE_X + (centerX - HERO_BASE_X) * (elapsed / moveEndMs);
+      activeMotion = selectedHero === "princess" ? "enter" : "run";
+      return;
+    }
+
+    if (elapsed < victoryEndMs) {
+      const beatIndex = Math.floor((elapsed - moveEndMs) / 225);
+      heroX = centerX;
+      activeMotion = "victory";
+      lockedHeroFrame = selectedHero === "princess"
+        ? (beatIndex % 2 === 0 ? 6 : 7)
+        : (beatIndex % 2 === 0 ? 4 : 9);
+
+      if (beatIndex !== levelUpWinFireworkBeat) {
+        levelUpWinFireworkBeat = beatIndex;
+        const [ox, oy] = [[-24, -44], [24, -48], [0, -56]][beatIndex % 3];
+        spawnSparks(
+          centerX + ox,
+          PIXEL_H * 0.65 + oy,
+          [nextTier.aura, "#fde047", "#fb7185", "#38bdf8", "#4ade80", "#ffffff"],
+          24,
+          1.35
+        );
+        effects.push({
+          type: "slam_ring",
+          x: centerX + ox,
+          y: PIXEL_H * 0.65 + oy,
+          r: 8,
+          color: beatIndex % 2 === 0 ? "#fde047" : nextTier.aura,
+          expandSpeed: 4.6,
+          lineWidth: 2.8,
+          decay: 0.055,
+          life: 1.05,
+        });
+        triggerScreenShake();
+      }
+      return;
+    }
+
+    if (elapsed < exitEndMs) {
+      const exitP = Math.min(1, Math.max(0, (elapsed - victoryEndMs) / (exitEndMs - victoryEndMs)));
+      const exitTargetX = pixelW + 54;
+      heroX = centerX + (exitTargetX - centerX) * exitP;
+      activeMotion = selectedHero === "princess" ? "exit" : "run";
+      return;
+    }
+
+    heroX = pixelW + 54;
+    completeLevelUpCutsceneAndExit(now, true);
+    return;
+  }
 
   const moveEndMs = 600;
   const win3CycleMs = 450;
@@ -1978,8 +2131,6 @@ function updateLevelUpCutsceneFrame(now) {
   const postFrame9HoldMs = 1000;
   const spinEndMs = postWin2EndMs + spinDurationMs;
   const finalFrame9EndMs = spinEndMs + postFrame9HoldMs;
-
-  lockedHeroFrame = null;
 
   if (elapsed < moveEndMs) {
     levelUpUseNextTier = false;
@@ -2141,13 +2292,44 @@ function updateLevelUpCutsceneFrame(now) {
   completeLevelUpCutsceneAndExit(now);
 }
 
-function advanceAfterLevelUpOrReady() {
+function advanceToNextTrainingOrStage() {
+  gameState = "playing";
   nextStageOverlay.classList.add("hidden");
   clearSkillPopupImmediate();
   resetCutsceneFlags();
   isAnimating = false;
   if (levelUpPendingAllClear) return showResult("allClear");
-  currentStage += 1;
+
+  if (isTrainingMode && trainingSubMode === "order") {
+    const nextDan = Math.max(1, Math.min(9, (Number(currentStage) || 1) + 1));
+    trainingDan = nextDan;
+    currentStage = nextDan;
+    startStage();
+    return;
+  }
+
+  currentStage = Math.min(TOTAL_STAGES, currentStage + 1);
+  startStage();
+}
+
+function advanceAfterLevelUpOrReady() {
+  if (gameState !== "levelup_ready") return;
+  gameState = "playing";
+  nextStageOverlay.classList.add("hidden");
+  clearSkillPopupImmediate();
+  resetCutsceneFlags();
+  isAnimating = false;
+  if (levelUpPendingAllClear) return showResult("allClear");
+
+  if (isTrainingMode && trainingSubMode === "order") {
+    const nextDan = Math.max(1, Math.min(9, (Number(currentStage) || 1) + 1));
+    trainingDan = nextDan;
+    currentStage = nextDan;
+    startStage();
+    return;
+  }
+
+  currentStage = Math.min(TOTAL_STAGES, currentStage + 1);
   startStage();
 }
 
@@ -2164,7 +2346,7 @@ function updateLevelUpReadyExitFrame(now) {
   heroYOffset = 0;
   activeMotion = p < 1 ? (selectedHero === "princess" ? "exit" : "run") : null;
 
-  if (p >= 1) advanceAfterLevelUpOrReady();
+  if (p >= 1) advanceToNextTrainingOrStage();
 }
 
 function emitBossDopamineBurst(x, y, aura, count = 18, speedBoost = 1.35) {
@@ -2285,10 +2467,21 @@ function renderBattleLoop(now = performance.now()) {
   if (monsterHitTimer > 0 && --monsterHitTimer === 0) monsterHitIndex = -1;
 
   battleCtx.clearRect(0, 0, pixelW, PIXEL_H);
-  const theme = WORLD_THEMES[Math.min(WORLD_THEMES.length - 1, currentStage - 1)];
+  const trainSpec = isTrainingMode && (trainingSubMode === "order" || trainingSubMode === "select")
+   ? getTrainingOrderSpec(currentStage)
+   : null;
+ 
+  const theme = WORLD_THEMES[
+    trainSpec ? trainSpec.themeIdx : Math.min(WORLD_THEMES.length - 1, currentStage - 1)
+  ];
   const maxTierIdx = HERO_TIERS[selectedHero].length - 1;
   const isLevelUpPhase = gameState === "levelup_cutscene" || gameState === "levelup_ready";
-  const displayTierIdx = isLevelUpPhase && levelUpUseNextTier ? Math.min(maxTierIdx, currentStage) : Math.min(maxTierIdx, currentStage - 1);
+  const baseTierIdx = trainSpec
+    ? trainSpec.startTierIdx
+    : Math.min(maxTierIdx, currentStage - 1);
+  const displayTierIdx = isLevelUpPhase && levelUpUseNextTier
+    ? (trainSpec ? (trainSpec.rankUpOnClear ? trainSpec.nextTierIdx : trainSpec.startTierIdx) : Math.min(maxTierIdx, currentStage))
+    : baseTierIdx;
   const tier = HERO_TIERS[selectedHero][displayTierIdx];
 
   const { grassTopY, grassBottomY, minY, spanY } = getGroundBaselineRange();
@@ -2315,28 +2508,40 @@ function renderBattleLoop(now = performance.now()) {
     battleCtx.fillRect(x, grassTopY, tileSize, GRASS_THICKNESS);
   }
 
-  if (isBossStage()) {
-    const showBoss = gameState === "boss_defeat_fade"
-      ? bossFadeAlpha > 0
-      : bossHp > 0 && gameState !== "boss_victory_move" && gameState !== "boss_all_clear_ready";
+  const renderAsDragon = isBossStage() || Boolean(trainSpec?.isDragon);
+  if (renderAsDragon) {
+    const showDragon = !isBossStage()
+      ? !isCutscene
+      : (gameState === "boss_defeat_fade"
+          ? bossFadeAlpha > 0
+          : bossHp > 0 && gameState !== "boss_victory_move" && gameState !== "boss_all_clear_ready");
 
-    if (showBoss) {
+    if (showDragon) {
       const bossPos = getBossAnchor();
+      const dragonHit = monsterHitIndex === 0 && monsterHitTimer > 0;
+      const dragonMode = gameState === "boss_defeat_fade"
+        ? "dying"
+        : (bossAnimMode === "attack"
+            ? "attack"
+            : (dragonHit || bossAnimMode === "hit" ? "hit" : "walk"));
       drawBossDragon(
         battleCtx,
         bossPos.x,
         bossPos.y,
         {
-          mode: bossAnimMode,
+          mode: dragonMode,
           attackFrame: bossAttackFrame,
           tick: animTick,
-          isHit: monsterHitIndex === 0 && monsterHitTimer > 0,
+          isHit: dragonHit,
         },
-        gameState === "boss_defeat_fade" ? Math.max(0, bossFadeAlpha) : 0.98
+        isBossStage() && gameState === "boss_defeat_fade" ? Math.max(0, bossFadeAlpha) : 0.98
       );
     }
+
   } else {
-    const mobIdxCfg = Math.min(ASSET_PATHS.monsters.length - 1, currentStage - 1);
+    const mobIdxCfg = trainSpec
+      ? trainSpec.mobIdx
+      : Math.min(ASSET_PATHS.monsters.length - 1, currentStage - 1);
     const cfg = ASSET_PATHS.monsters[mobIdxCfg];
     const targetIdx = attackingTargetIdx !== -1 && monsterAlive[attackingTargetIdx]
       ? attackingTargetIdx
@@ -2542,7 +2747,6 @@ function renderBattleLoop(now = performance.now()) {
 
   requestAnimationFrame(renderBattleLoop);
 }
-requestAnimationFrame(renderBattleLoop);
 
 const getRemainingEnemyCount = () => (isBossStage() ? Math.max(0, bossHp) : monsterAlive.filter(Boolean).length);
 
@@ -2592,28 +2796,38 @@ function applyCounterImpactAtHero(strikeY, slashColor, sparkColors, sparkCount, 
 function performMonsterCounterAttack(onDone) {
   const strikeX = HERO_BASE_X + 15, strikeY = PIXEL_H - 45;
   const grassLineY = PIXEL_H - 33 + Math.round(GRASS_THICKNESS * 0.65);
+  const trainSpec = isTrainingMode && (trainingSubMode === "order" || trainingSubMode === "select")
+   ? getTrainingOrderSpec(currentStage)
+   : null;
 
-  if (isBossStage()) {
+  const useBossAttack = isBossStage() || Boolean(trainSpec?.isDragon);
+  const effectiveMobIdx = trainSpec
+    ? trainSpec.mobIdx
+    : Math.max(0, Math.min(ASSET_PATHS.monsters.length - 1, currentStage - 1));
+
+    if (useBossAttack) {
     const bossPos = getBossAnchor();
     const chargeX = bossPos.x - 48, chargeY = bossPos.y - 96;
     bossAnimMode = "attack";
     bossAttackFrame = 0;
-    chargeOrbs.push({ x: chargeX, y: chargeY, maxR: 15, outerColor: "#f97316", coreColor: "#fef08a", startMs: performance.now(), durationMs: 260 });
+    chargeOrbs.push({ x: chargeX, y: chargeY, maxR: 15, outerColor: "#f97316", coreColor: "#fef08a", startMs: performance.now(), durationMs: 280 });
 
     setTimeout(() => {
+      bossAnimMode = "attack";
       bossAttackFrame = 1;
       magicProjectiles.push({ kind: "boss_fire", startX: chargeX, startY: chargeY, x: chargeX, y: chargeY, targetX: strikeX, targetY: strikeY, stepDist: 20 });
-    }, 260);
+    }, 280);
     setTimeout(() => {
       magicProjectiles.forEach((p) => { if (p.kind === "boss_fire") p.removeNow = true; });
+      bossAnimMode = "attack";
       bossAttackFrame = 2;
       applyCounterImpactAtHero(strikeY, "#f97316", ["#ef4444", "#f97316", "#fde047"], 28, 1.35);
-    }, 520);
+    }, 540);
     setTimeout(() => {
       bossAnimMode = "walk";
       bossAttackFrame = 0;
       onDone();
-    }, 760);
+    }, 820);
     return;
   }
 
@@ -2621,7 +2835,7 @@ function performMonsterCounterAttack(onDone) {
   if (attackerIdx === -1) return onDone();
   const startPos = getMonsterAnchor(attackerIdx);
 
-  if (currentStage === 1 || currentStage === 2) {
+  if (effectiveMobIdx === 0 || effectiveMobIdx === 1) {
     const lerp = (a, b, t) => a + (b - a) * t;
     monsterActionState[attackerIdx] = { mode: "attack", attackCol: 0 };
     for (const [t, yOff, delay, col] of [[0.22, -2, 0, 0], [0.52, -5, 85, 0], [0.82, -2, 170, 1], [1.0, 0, 250, 1]]) {
@@ -2642,7 +2856,7 @@ function performMonsterCounterAttack(onDone) {
     return;
   }
 
-  if (currentStage === 3) {
+  if (effectiveMobIdx === 2) {
     const boulderStartX = startPos.baseX - 20;
     monsterActionState[attackerIdx] = { mode: "attack", attackCol: 0 };
     setTimeout(() => {
@@ -2662,7 +2876,7 @@ function performMonsterCounterAttack(onDone) {
     return;
   }
 
-  if (currentStage === 4) {
+  if (effectiveMobIdx === 3) {
     const handX = startPos.baseX - 18, handY = startPos.baseY - 24;
     monsterActionState[attackerIdx] = { mode: "attack", attackCol: 0 };
     chargeOrbs.push({ x: handX, y: handY, maxR: 7, outerColor: "#f97316", coreColor: "#fef08a", startMs: performance.now(), durationMs: 220 });
@@ -2699,7 +2913,12 @@ function performMonsterCounterAttack(onDone) {
 
 function enqueueDyingMonster(mobIdx) {
   const pos = getMonsterAnchor(mobIdx);
-  const mobIdxCfg = Math.min(ASSET_PATHS.monsters.length - 1, currentStage - 1);
+  const trainSpec = isTrainingMode && (trainingSubMode === "order" || trainingSubMode === "select")
+   ? getTrainingOrderSpec(currentStage)
+   : null;
+  const mobIdxCfg = trainSpec
+    ? trainSpec.mobIdx
+    : Math.min(ASSET_PATHS.monsters.length - 1, currentStage - 1);
   const cfg = ASSET_PATHS.monsters[mobIdxCfg];
   const { minY, spanY } = getGroundBaselineRange();
   const heroWaistY = minY - 1.5 + Math.round(GRASS_THICKNESS * 0.65) - 81 * 0.48;
@@ -2716,10 +2935,39 @@ function enqueueDyingMonster(mobIdx) {
 
 function applyEnemyDamage(targetIdx, hitX, hitY) {
   lockedApproachOffset = null;
+  const trainSpec = isTrainingMode && (trainingSubMode === "order" || trainingSubMode === "select")
+   ? getTrainingOrderSpec(currentStage)
+   : null;
+
+
+  if (trainSpec?.isDragon) {
+    const bossPos = getBossAnchor();
+    const ringX = hitX ?? bossPos.x;
+    const ringY = hitY ?? (bossPos.y - 45);
+    bossAnimMode = "hit";
+    monsterHitIndex = 0;
+    monsterHitTimer = 18;
+    effects.push({ type: "slam_ring", x: ringX, y: ringY, r: 12, color: "#f97316", expandSpeed: 5.2, lineWidth: 3.4, decay: 0.045, life: 1.1 });
+    spawnSparks(ringX, ringY, ["#ef4444", "#f97316", "#fde047"], 28, 1.25);
+    setTimeout(() => {
+      if (gameState === "playing" && bossAnimMode === "hit") {
+        bossAnimMode = "walk";
+      }
+    }, 320);
+    if (targetIdx !== -1 && monsterAlive[targetIdx]) {
+      monsterAlive[targetIdx] = false;
+    }
+    if (attackingTargetIdx === targetIdx) attackingTargetIdx = -1;
+    updateMonsterCountUI();
+    return;
+  }
+
   if (isBossStage()) {
     bossHp = Math.max(0, bossHp - 1);
     if (bossHp > 0) {
       bossAnimMode = "hit";
+      monsterHitIndex = 0;
+      monsterHitTimer = 18;
       setTimeout(() => {
         if (gameState === "playing" && bossHp > 0 && bossAnimMode === "hit") bossAnimMode = "walk";
       }, 280);
@@ -2961,6 +3209,12 @@ function startLevelUpCutscene(isAllClear) {
 }
 
 nextStageOverlay.addEventListener("click", () => {
+  if (gameState === "select_victory_tap") {
+    nextStageOverlay.classList.add("hidden");
+    isAnimating = false;
+    showResult("timeout");
+    return;
+  }
   if (gameState === "boss_all_clear_ready") {
     nextStageOverlay.classList.add("hidden");
     levelUpBeamAlpha = 0;
@@ -3021,6 +3275,10 @@ function generateQuestion(level, stage) {
 const formatQuestionLine = (q, valStr) => (q.template ? q.template.replace("{?}", valStr) : `${q.text} = ${valStr}`);
 
 function buildStageQuestions(level, stage) {
+  if (isTrainingMode && (trainingSubMode === "order" || trainingSubMode === "select")) {
+    const dan = Math.max(1, Math.min(9, Number(trainingDan) || stage || 1));
+    return generateTrainingOrderQuestions(dan);
+  }
   const targetCount = getStageTargetCount(stage);
   const list = [], seen = new Set();
   let guard = 0;
@@ -3033,13 +3291,20 @@ function buildStageQuestions(level, stage) {
   return list;
 }
 
+
 function updateTimeGaugeVisual() {
   const ratio = Math.max(0, Math.min(100, (timeLeft / STAGE_TIME_LIMIT) * 100));
   timeBar.style.width = `${ratio}%`;
   timeBar.style.backgroundColor = ratio > 50 ? "#22c55e" : ratio > 25 ? "#eab308" : "#ef4444";
 }
 
+
 function adjustTimePercent(deltaPercent) {
+  if (isTrainingMode) {
+    timeLeft = STAGE_TIME_LIMIT;
+    updateTimeGaugeVisual();
+    return;
+  }
   timeLeft = Math.max(0, Math.min(STAGE_TIME_LIMIT, timeLeft + (STAGE_TIME_LIMIT * deltaPercent) / 100));
   updateTimeGaugeVisual();
 }
@@ -3059,6 +3324,11 @@ function goHome() {
   magicProjectiles = []; chargeOrbs = []; activeBeams = [];
   comboCount = attackCycleIndex = 0;
   bossHp = BOSS_MAX_HP; bossAnimMode = "walk"; bossFadeAlpha = 1;
+  isTrainingMode = false;
+  trainingSubMode = null;
+  trainingDan = 1;
+  trainingCutsceneBannerText = "RANK UP";
+  trainingCutsceneApplyNextTier = true;
   clearLevelUpVisualEffects();
   resetCutsceneFlags();
   devPanel?.classList.add("hidden"); devToggleBtn?.classList.remove("active", "is-holding");
@@ -3067,7 +3337,7 @@ function goHome() {
   updateComboBadge();
   heroX = HERO_BASE_X; heroYOffset = 0; heroScale = 1; activeMotion = null; motionFrame = 0;
   gameState = "start";
-  [nextStageOverlay, confirmScreen, resultScreen, titleScreen, subpageScreen, questScreen].forEach((el) => el.classList.add("hidden"));
+  [nextStageOverlay, confirmScreen, resultScreen, titleScreen, subpageScreen, questScreen].forEach((el) => el?.classList.add("hidden"));
   startScreen.classList.remove("hidden");
   refreshHomeWidgets();
 }
@@ -3195,20 +3465,62 @@ devPanel?.addEventListener("click", (e) => {
 
   if (action === "stage-prev") {
     if (isAnimating) return;
-    currentStage = currentStage > 1 ? currentStage - 1 : TOTAL_STAGES;
+    if (isTrainingMode && trainingSubMode === "order") {
+      trainingDan = trainingDan > 1 ? trainingDan - 1 : 9;
+      currentStage = trainingDan;
+    } else {
+      currentStage = currentStage > 1 ? currentStage - 1 : TOTAL_STAGES;
+    }
     startStage();
   } else if (action === "stage-next") {
     if (isAnimating) return;
-    currentStage = currentStage < TOTAL_STAGES ? currentStage + 1 : 1;
+    if (isTrainingMode && trainingSubMode === "order") {
+      trainingDan = trainingDan < 9 ? trainingDan + 1 : 1;
+      currentStage = trainingDan;
+    } else {
+      currentStage = currentStage < TOTAL_STAGES ? currentStage + 1 : 1;
+    }
     startStage();
   } else if (action === "time-up") {
     if (isAnimating) return;
-    clearInterval(timerId); timeLeft = 0; updateTimeGaugeVisual(); showResult("timeout");
-  } else if (action === "stage-clear") {
+    clearInterval(timerId);
+    timeLeft = 0;
+    updateTimeGaugeVisual();
+    showResult("timeout");
+    } else if (action === "stage-clear") {
     if (isAnimating) return;
     clearInterval(timerId);
-    if (isBossStage()) { bossHp = 0; updateMonsterCountUI(); startBossDefeatSequence(); }
-    else { monsterAlive = monsterAlive.map(() => false); updateMonsterCountUI(); startLevelUpCutscene(false); }
+
+    if (isTrainingMode && trainingSubMode === "order") {
+      if (currentStage < 9) {
+        monsterAlive = monsterAlive.map(() => false);
+        updateMonsterCountUI();
+        startLevelUpCutscene(false);
+      } else {
+        stageIntroActive = false;
+        lockedApproachOffset = null;
+        attackingTargetIdx = -1;
+        heroX = Math.round(pixelW * 0.5);
+        heroYOffset = 0;
+        heroScale = 1.0;
+        activeMotion = "evolved_pose";
+        gameState = "boss_all_clear_ready";
+        nextStagePrompt.textContent = "TAP FOR VICTORY";
+        nextStageOverlay.classList.remove("hidden");
+      }
+      return;
+    }
+
+    if (isBossStage()) {
+      bossHp = 0;
+      updateMonsterCountUI();
+      startBossDefeatSequence();
+    } else {
+      monsterAlive = monsterAlive.map(() => false);
+      updateMonsterCountUI();
+      startLevelUpCutscene(currentStage >= TOTAL_STAGES);
+    }
+
   } else if (action === "wrong-answer") {
     if (!isAnimating && gameState === "playing") handleWrongAnswer();
   } else if (action === "hit-answer") {
@@ -3220,57 +3532,90 @@ devPanel?.addEventListener("click", (e) => {
   }
 });
 
+
 function startStage() {
   clearInterval(timerId);
+  if (isTrainingMode && (trainingSubMode === "order" || trainingSubMode === "select")) {
+    trainingDan = Math.max(1, Math.min(9, Number(trainingDan) || 1));
+    currentStage = trainingDan;
+  }
   stopResultLoop();
   clearSkillPopupImmediate();
   resizeBattleCanvas();
   preloadBattleAssets(false, selectedHero, currentStage);
 
   isPaused = wasPausedBeforeConfirm = isAnimating = false;
-  lockedApproachOffset = null; attackingTargetIdx = -1;
-  monsterOverridePos = {}; monsterActionState = {}; dyingMonsters = [];
-  magicProjectiles = []; chargeOrbs = []; activeBeams = [];
+  lockedApproachOffset = null;
+  attackingTargetIdx = -1;
+  monsterOverridePos = {};
+  monsterActionState = {};
+  dyingMonsters = [];
+  magicProjectiles = [];
+  chargeOrbs = [];
+  activeBeams = [];
   clearLevelUpVisualEffects();
   resetCutsceneFlags();
   setPauseVisualState(false);
 
-  questionIndex = 1; userInput = ""; timeLeft = STAGE_TIME_LIMIT;
+  questionIndex = 1;
+  userInput = "";
+  timeLeft = STAGE_TIME_LIMIT;
   gameState = "playing";
   stageIntroActive = true;
   stageIntroStartMs = performance.now();
   stageIntroPausedElapsedMs = 0;
   stageIntroLastNowMs = stageIntroStartMs;
-  heroX = -42; heroYOffset = 0; heroScale = 1;
+  heroX = -42;
+  heroYOffset = 0;
+  heroScale = 1;
   activeMotion = selectedHero === "princess" ? "enter" : "run";
   motionFrame = 0;
-  monsterHitIndex = -1; monsterHitTimer = 0;
+  monsterHitIndex = -1;
+  monsterHitTimer = 0;
 
-  if (isBossStage()) {
-    bossHp = BOSS_MAX_HP; bossAnimMode = "walk"; bossAttackFrame = 0; bossFadeAlpha = 1;
-    monsterAlive = []; monsterLayout = [];
+  if (isTrainingMode && (trainingSubMode === "order" || trainingSubMode === "select")) {
+    trainingDan = Math.max(1, Math.min(9, Number(trainingDan) || 1));
+    currentStage = trainingDan;
+    monsterAlive = Array(9).fill(true);
+    generateRandomMonsterLayout();
+  } else if (isBossStage()) {
+    bossHp = BOSS_MAX_HP;
+    bossAnimMode = "walk";
+    bossAttackFrame = 0;
+    bossFadeAlpha = 1;
+    monsterAlive = [];
+    monsterLayout = [];
   } else {
     monsterAlive = Array(MONSTERS_PER_STAGE).fill(true);
     generateRandomMonsterLayout();
   }
 
   stageQuestions = buildStageQuestions(selectedLevel, currentStage);
-  updateHeroGearBadge(); updateComboBadge(); updateMonsterCountUI(); updateTimeGaugeVisual();
+  updateHeroGearBadge();
+  updateComboBadge();
+  updateMonsterCountUI();
+  updateTimeGaugeVisual();
   triggerStageBanner(currentStage);
   loadQuestion();
   startTimer();
 }
 
 function updateHeroGearBadge() {
-  const tierIdx = Math.min(HERO_TIERS[selectedHero].length - 1, currentStage - 1);
+  const tierIdx = isTrainingMode && (trainingSubMode === "order" || trainingSubMode === "select")
+    ? getTrainingOrderSpec(currentStage).startTierIdx
+    : Math.min(HERO_TIERS[selectedHero].length - 1, currentStage - 1);
   heroGear.textContent = HERO_TIERS[selectedHero][tierIdx].title;
 }
 
 function renderProgressDots() {
+  const isTrainOrder = isTrainingMode && (trainingSubMode === "order" || trainingSubMode === "select");
+  const dotCount = isTrainOrder ? 9 : TOTAL_STAGES;
   const clearedStages = Math.max(0, currentStage - 1);
-  progressDots.innerHTML = Array.from({ length: TOTAL_STAGES }, (_, i) => {
+  progressDots.classList.toggle("is-training-9", isTrainOrder);
+
+  progressDots.innerHTML = Array.from({ length: dotCount }, (_, i) => {
     const stageNum = i + 1;
-    const isBoss = stageNum === BOSS_STAGE;
+    const isBoss = isTrainOrder ? stageNum === dotCount : stageNum === BOSS_STAGE;
     const isDone = stageNum <= clearedStages;
     const isCurrent = stageNum === currentStage;
     const cls = [
@@ -3284,20 +3629,32 @@ function renderProgressDots() {
 }
 
 function renderStageQuestionList() {
-  questionListEl.innerHTML = stageQuestions.map((q, idx) => {
+  const isTrain9 = isTrainingMode && trainingSubMode === "order";
+  const itemsHtml = stageQuestions.slice(0, isTrain9 ? 9 : stageQuestions.length).map((q, idx) => {
     const qNum = idx + 1;
     const isDone = qNum < questionIndex;
     const isCurrent = qNum === questionIndex;
     const previewVal = isCurrent ? (userInput || "?") : isDone ? String(q.answer) : "?";
     return `<li class="q-item${isDone ? " done" : ""}${isCurrent ? " current" : ""}">${formatQuestionLine(q, previewVal)}</li>`;
-  }).join("");
+  });
+
+  if (isTrain9) {
+    itemsHtml.push(`<li class="q-item is-disabled" aria-disabled="true">—</li>`);
+  }
+  questionListEl.innerHTML = itemsHtml.join("");
 }
 
 function loadQuestion() {
+  const isTrainOrder = isTrainingMode && (trainingSubMode === "order" || trainingSubMode === "select");
   const targetCount = getStageTargetCount();
-  const modeSym = ["", "+", "−", "×", "÷"][selectedLevel] || "+";
-  stageInfo.textContent = `[${modeSym}]MODE · STG ${currentStage}/${TOTAL_STAGES} · Q ${questionIndex}/${targetCount}`;
   renderProgressDots();
+
+  if (isTrainOrder) {
+    stageInfo.textContent = `[TRAINING] MODE · STG ${trainingDan} × 1 · Q ${questionIndex}/${targetCount}`;
+  } else {
+    const modeSym = ["", "+", "−", "×", "÷"][selectedLevel] || "+";
+    stageInfo.textContent = `[${modeSym}]MODE · STG ${currentStage}/${TOTAL_STAGES} · Q ${questionIndex}/${targetCount}`;
+  }
 
   const qObj = stageQuestions[questionIndex - 1] || generateQuestion(selectedLevel, currentStage);
   currentQuestionText = qObj.template || qObj.text;
@@ -3305,6 +3662,7 @@ function loadQuestion() {
   userInput = "";
   updateQuestionBoard();
 }
+
 
 function updateQuestionBoard() {
   const shown = userInput === "" ? "?" : userInput;
@@ -3316,9 +3674,19 @@ function updateQuestionBoard() {
 
 function startTimer() {
   clearInterval(timerId);
+  if (isTrainingMode) {
+    timeLeft = STAGE_TIME_LIMIT;
+    updateTimeGaugeVisual();
+    return;
+  }
   updateTimeGaugeVisual();
   timerId = setInterval(() => {
     if (isPaused || isAnimating || gameState !== "playing") return;
+    if (isTrainingMode) {
+      timeLeft = STAGE_TIME_LIMIT;
+      updateTimeGaugeVisual();
+      return;
+    }
     timeLeft = Math.max(0, +(timeLeft - 0.1).toFixed(1));
     updateTimeGaugeVisual();
     if (timeLeft <= 0) {
@@ -3351,6 +3719,13 @@ function submitAnswer() {
   else handleWrongAnswer();
 }
 
+// [추가] 트레이닝 모드 상태
+let isTrainingMode = false;
+let trainingSubMode = null; // "order" | "random" | "select"
+let trainingDan = 1; // 1 ~ 9
+let trainingCutsceneBannerText = "RANK UP"; // "RANK UP" | "STAGE CLEAR"
+let trainingCutsceneApplyNextTier = true;
+
 function handleCorrectAnswer() {
   isAnimating = true;
   stageIntroActive = false;
@@ -3359,7 +3734,10 @@ function handleCorrectAnswer() {
   updateComboBadge();
   adjustTimePercent(15);
 
-  const tier = HERO_TIERS[selectedHero][Math.min(HERO_TIERS[selectedHero].length - 1, currentStage - 1)];
+  const tierIdx = isTrainingMode && (trainingSubMode === "order" || trainingSubMode === "select")
+    ? getTrainingOrderSpec(currentStage).startTierIdx
+    : Math.min(HERO_TIERS[selectedHero].length - 1, currentStage - 1);
+  const tier = HERO_TIERS[selectedHero][tierIdx];
   const isJumpSlam = selectedHero === "knight" && comboCount > 0 && comboCount % JUMP_SLAM_COMBO === 0;
   const isBoss = isBossStage();
   const targetIdx = isBoss ? 0 : getTopLayerMonsterIndex();
@@ -3373,17 +3751,59 @@ function handleCorrectAnswer() {
 
   performAttackSequence(tier, anchor.x, anchor.y, targetIdx, isJumpSlam, "basic_attack", () => {
     if (gameState !== "playing") {
-      lockedApproachOffset = null; attackingTargetIdx = -1; isAnimating = false;
+      lockedApproachOffset = null;
+      attackingTargetIdx = -1;
+      isAnimating = false;
       return;
     }
+
     const targetCount = getStageTargetCount();
     const remaining = getRemainingEnemyCount();
-    lockedApproachOffset = null; attackingTargetIdx = -1;
+    lockedApproachOffset = null;
+    attackingTargetIdx = -1;
 
     if (remaining <= 0 || questionIndex >= targetCount) {
+      if (isTrainingMode && trainingSubMode === "order") {
+        if (currentStage < 9) {
+          startLevelUpCutscene(false);
+        } else {
+          clearInterval(timerId);
+          stageIntroActive = false;
+          lockedApproachOffset = null;
+          attackingTargetIdx = -1;
+          heroX = Math.round(pixelW * 0.5);
+          heroYOffset = 0;
+          heroScale = 1.0;
+          activeMotion = "evolved_pose";
+          gameState = "boss_all_clear_ready";
+          nextStagePrompt.textContent = "TAP FOR VICTORY";
+          nextStageOverlay.classList.remove("hidden");
+        }
+        return;
+      }
+
+      if (isTrainingMode && trainingSubMode === "select") {
+        clearInterval(timerId);
+        stageIntroActive = false;
+        lockedApproachOffset = null;
+        attackingTargetIdx = -1;
+        heroX = Math.round(pixelW * 0.5);
+        heroYOffset = 0;
+        heroScale = 1.0;
+        activeMotion = "victory";
+        lockedHeroFrame = selectedHero === "princess" ? 6 : 4;
+        gameState = "select_victory_tap";
+        nextStagePrompt.textContent = "TAP FOR VICTORY";
+        nextStageOverlay.classList.remove("hidden");
+        return;
+      }
+
       if (isBoss) {
         if (bossHp <= 0) startBossDefeatSequence();
-        else { isAnimating = false; showResult("allClear"); }
+        else {
+          isAnimating = false;
+          showResult("allClear");
+        }
       } else {
         startLevelUpCutscene(currentStage >= TOTAL_STAGES);
       }
@@ -3393,6 +3813,210 @@ function handleCorrectAnswer() {
     questionIndex += 1;
     isAnimating = false;
     loadQuestion();
+  });
+}
+
+const TRAINING_ORDER_LEVELUP_DANS = new Set([2, 3, 4, 6, 8]);
+
+function getTrainingStageCount() {
+  return isTrainingMode ? 9 : TOTAL_STAGES;
+}
+
+function getTrainingMonsterInfo(dan = trainingDan) {
+  const safeDan = Math.max(1, Math.min(9, Number(dan) || 1));
+  if (safeDan <= 2) {
+    return { spriteKey: "slime", themeIndex: 0, label: `${safeDan} × 1` };
+  }
+  if (safeDan <= 4) {
+    return { spriteKey: "goblin", themeIndex: 1, label: `${safeDan} × 1` };
+  }
+  if (safeDan <= 6) {
+    return { spriteKey: "golem", themeIndex: 2, label: `${safeDan} × 1` };
+  }
+  if (safeDan === 7) {
+    return { spriteKey: "imp", themeIndex: 3, label: `${safeDan} × 1` };
+  }
+  if (safeDan === 8) {
+    return { spriteKey: "lich", themeIndex: 4, label: `${safeDan} × 1` };
+  }
+  return { spriteKey: "dragon", themeIndex: 5, label: `${safeDan} × 1` };
+}
+
+function getTrainingOrderSpec(stage = currentStage) {
+  const s = Math.max(1, Math.min(9, Number(stage) || 1));
+
+  const table = {
+    1: { mobIdx: 0, isDragon: false, themeIdx: 0, startTierIdx: 0, nextTierIdx: 1, rankUpOnClear: true },
+    2: { mobIdx: 1, isDragon: false, themeIdx: 1, startTierIdx: 1, nextTierIdx: 2, rankUpOnClear: true },
+    3: { mobIdx: 2, isDragon: false, themeIdx: 2, startTierIdx: 2, nextTierIdx: 2, rankUpOnClear: false },
+    4: { mobIdx: 2, isDragon: false, themeIdx: 2, startTierIdx: 2, nextTierIdx: 3, rankUpOnClear: true },
+    5: { mobIdx: 3, isDragon: false, themeIdx: 3, startTierIdx: 3, nextTierIdx: 3, rankUpOnClear: false },
+    6: { mobIdx: 3, isDragon: false, themeIdx: 3, startTierIdx: 3, nextTierIdx: 4, rankUpOnClear: true },
+    7: { mobIdx: 4, isDragon: false, themeIdx: 4, startTierIdx: 4, nextTierIdx: 4, rankUpOnClear: false },
+    8: { mobIdx: 4, isDragon: false, themeIdx: 4, startTierIdx: 4, nextTierIdx: 5, rankUpOnClear: true },
+    9: { mobIdx: 4, isDragon: true,  themeIdx: 5, startTierIdx: 5, nextTierIdx: 5, rankUpOnClear: false },
+  };
+
+  return table[s];
+}
+
+function generateTrainingOrderQuestions(dan) {
+  const list = [];
+  for (let multiplier = 1; multiplier <= 9; multiplier++) {
+    list.push({
+      text: `${dan} × ${multiplier}`,
+      answer: dan * multiplier,
+    });
+  }
+  return list;
+}
+
+function startGugudanOrderMode() {
+  clearInterval(timerId);
+  stopResultLoop();
+  clearSkillPopupImmediate();
+  isTrainingMode = true;
+  trainingSubMode = "order";
+  trainingDan = 1;
+  currentStage = 1;
+  questionIndex = 1;
+  comboCount = 0;
+  attackCycleIndex = 0;
+  timeAttackElapsedMs = 0;
+  clearRecordedForRun = true;
+  userInput = "";
+  gameState = "playing";
+  isPaused = false;
+  isAnimating = false;
+  trainingCutsceneBannerText = "RANK UP";
+  trainingCutsceneApplyNextTier = true;
+
+  closeGugudanModal();
+  [titleScreen, startScreen, subpageScreen, questScreen, confirmScreen, resultScreen].forEach((el) => el?.classList.add("hidden"));
+  resizeBattleCanvas();
+  preloadBattleAssets(false, selectedHero, currentStage);
+  setupTrainingStage(1, false);
+}
+
+function setupTrainingStage(dan, triggerCutsceneIfNeeded = false) {
+  trainingDan = Math.max(1, Math.min(9, Number(dan) || 1));
+  currentStage = trainingDan;
+  questionIndex = 1;
+  userInput = "";
+  isAnimating = false;
+  monsterOverridePos = {};
+  monsterActionState = {};
+  dyingMonsters = [];
+
+  stageQuestions = generateTrainingOrderQuestions(trainingDan);
+  monsterAlive = Array(9).fill(true);
+  generateRandomMonsterLayout();
+
+  updateHeroGearBadge();
+  updateComboBadge();
+  updateMonsterCountUI();
+  timeLeft = STAGE_TIME_LIMIT;
+  updateTimeGaugeVisual();
+  loadQuestion();
+  startTimer();
+
+  if (triggerCutsceneIfNeeded) {
+    const spec = getTrainingOrderSpec(trainingDan);
+    trainingCutsceneBannerText = spec.rankUpOnClear ? "RANK UP" : "STAGE CLEAR";
+    trainingCutsceneApplyNextTier = spec.rankUpOnClear;
+    startLevelUpCutscene(false);
+  }
+}
+
+function startTrainingSelectStage(dan) {
+  const clampedDan = Math.max(1, Math.min(9, Number(dan) || 1));
+  clearInterval(timerId);
+  stopResultLoop();
+  clearSkillPopupImmediate();
+
+  isTrainingMode = true;
+  trainingSubMode = "select";
+  trainingDan = clampedDan;
+  currentStage = clampedDan;
+  questionIndex = 1;
+  comboCount = 0;
+  attackCycleIndex = 0;
+  timeAttackElapsedMs = 0;
+  clearRecordedForRun = true;
+  userInput = "";
+  isPaused = false;
+  wasPausedBeforeConfirm = false;
+  isAnimating = false;
+  trainingCutsceneBannerText = "RANK UP";
+  trainingCutsceneApplyNextTier = false;
+
+  closeGugudanModal();
+  [titleScreen, startScreen, subpageScreen, questScreen, confirmScreen, resultScreen].forEach((el) => el?.classList.add("hidden"));
+  resizeBattleCanvas();
+  preloadBattleAssets(false, selectedHero, currentStage);
+  startStage();
+}
+
+document.querySelectorAll("#gugudan-dan-accordion .gugudan-dan-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#gugudan-dan-accordion .gugudan-dan-btn").forEach((el) => el.classList.remove("active"));
+    btn.classList.add("active");
+    startTrainingSelectStage(btn.dataset.dan);
+  });
+});
+
+
+function onTrainingSelectStageCleared() {
+  gameState = "select_tap_victory"; // 또는 기존 탭 대기 상태와 동일하게 처리
+  // 화면에 "TAP FOR VICTORY" 문구 표시 (기존 탭 프롬프트 요소가 있다면 재활용)
+  showTapForVictoryPrompt();
+}
+
+function handleSelectTapVictory() {
+  if (gameState !== "select_tap_victory") return;
+  hideTapForVictoryPrompt();
+
+  // 새 페이지/버튼 없이 기존 타임업 화면 재활용
+  gameState = "timeup"; // 기존 타임업 화면을 띄우는 상태값
+  selectVictoryAnimActive = true;
+  selectVictoryStartMs = performance.now();
+
+  // 기존 타임업 오버레이 표시 (내부에 '홈으로' / '트레이닝 메뉴' 선택 버튼 연결)
+  openExistingTimeupScreen({
+    modeLabel: `TRAINING SELECT · ${trainingDan}단`,
+    isVictory: true,
+    onHome: () => {
+      selectVictoryAnimActive = false;
+      returnToHome();
+    },
+    onTrainingMenu: () => {
+      selectVictoryAnimActive = false;
+      returnToTrainingMenu(); // 트레이닝 모드 모달/화면으로 복귀
+    },
+  });
+}
+
+function renderSelectResultHeroVictory(now) {
+  if (!selectVictoryAnimActive) return;
+
+  const centerX = Math.round(pixelW * 0.5);
+  const baseY = PIXEL_H - 33 + Math.round(GRASS_THICKNESS * 0.65);
+  const beat = Math.floor((now - selectVictoryStartMs) / 240);
+  const victoryFrames = selectedHero === "princess" ? [6, 7] : [4, 9];
+  const frameIdx = victoryFrames[beat % victoryFrames.length];
+
+  activeMotion = "victory";
+  lockedHeroFrame = frameIdx;
+  heroX = centerX;
+  heroYOffset = 0;
+  heroScale = 1.0;
+
+  // 기존 캐릭터 드로우 호출부에서 heroX, lockedHeroFrame, activeMotion을 읽도록 맞춰주세요.
+  drawHero(battleCtx, heroX, baseY + heroYOffset, {
+    motion: activeMotion,
+    frame: lockedHeroFrame,
+    scale: heroScale,
+    tick: animTick,
   });
 }
 
@@ -3406,7 +4030,7 @@ function handleWrongAnswer() {
   updateQuestionBoard();
   adjustTimePercent(-10);
 
-  if (timeLeft <= 0) {
+  if (!isTrainingMode && timeLeft <= 0) {
     clearInterval(timerId);
     lockedApproachOffset = null;
     isAnimating = false;
@@ -3417,10 +4041,75 @@ function handleWrongAnswer() {
   performMonsterCounterAttack(() => {
     lockedApproachOffset = null;
     if (gameState !== "playing") { isAnimating = false; return; }
-    if (timeLeft <= 0) { clearInterval(timerId); isAnimating = false; showResult("timeout"); return; }
+    if (!isTrainingMode && timeLeft <= 0) { clearInterval(timerId); isAnimating = false; showResult("timeout"); return; }
     isAnimating = false;
   });
 }
+
+
+const gugudanModeBtn = document.getElementById("gugudan-mode-btn");
+const gugudanModal = document.getElementById("gugudan-modal");
+const gugudanCloseBtn = document.getElementById("btn-gugudan-close");
+const gugudanSeqBtn = document.getElementById("btn-gugudan-seq");
+const gugudanRandBtn = document.getElementById("btn-gugudan-rand");
+const gugudanSelectToggleBtn = document.getElementById("btn-gugudan-select-toggle");
+const gugudanDanAccordion = document.getElementById("gugudan-dan-accordion");
+
+function setGugudanAccordionOpen(isOpen) {
+  gugudanDanAccordion?.classList.toggle("hidden", !isOpen);
+  gugudanSelectToggleBtn?.setAttribute("aria-expanded", String(isOpen));
+}
+
+function openGugudanModal() {
+  setGugudanAccordionOpen(false);
+  gugudanModal?.classList.remove("hidden");
+}
+
+function closeGugudanModal() {
+  gugudanModal?.classList.add("hidden");
+  setGugudanAccordionOpen(false);
+}
+
+gugudanModeBtn?.addEventListener("click", () => {
+  openGugudanModal();
+});
+
+gugudanCloseBtn?.addEventListener("click", () => {
+  closeGugudanModal();
+});
+
+gugudanModal?.addEventListener("click", (e) => {
+  if (e.target === gugudanModal) {
+    closeGugudanModal();
+  }
+});
+
+gugudanSelectToggleBtn?.addEventListener("click", () => {
+  const willOpen = gugudanDanAccordion?.classList.contains("hidden");
+  setGugudanAccordionOpen(Boolean(willOpen));
+});
+
+gugudanSeqBtn?.addEventListener("click", () => {
+  [gugudanSeqBtn, gugudanRandBtn, gugudanSelectToggleBtn].forEach((el) => el?.classList.remove("active"));
+  gugudanSeqBtn.classList.add("active");
+  startGugudanOrderMode();
+});
+
+gugudanRandBtn?.addEventListener("click", () => {
+  [gugudanSeqBtn, gugudanRandBtn, gugudanSelectToggleBtn].forEach((el) => el?.classList.remove("active"));
+  gugudanRandBtn.classList.add("active");
+  // RANDOM 모드는 다음 단계에서 연결
+});
+
+
+document.querySelectorAll("#gugudan-dan-accordion .gugudan-dan-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#gugudan-dan-accordion .gugudan-dan-btn").forEach((el) => el.classList.remove("active"));
+    btn.classList.add("active");
+    // 선택된 단(btn.dataset.dan) 시작 로직은 다음 단계에서 연결
+  });
+});
+
 
 function showResult(type) {
   clearInterval(timerId);
@@ -3430,6 +4119,19 @@ function showResult(type) {
   isAnimating = false;
   isPaused = false;
   setPauseVisualState(false);
+
+  if (isTrainingMode && trainingSubMode === "select") {
+    const tierIdx = getTrainingOrderSpec(trainingDan).startTierIdx;
+    resultIcon.textContent = "🏆";
+    resultTitle.textContent = "CLEAR!";
+    resultDesc.textContent = "";
+    nextBtn.classList.remove("hidden");
+    homeBtn.classList.remove("hidden");
+    resultScreen.classList.remove("hidden");
+    setResultRetryButtonStyle();
+    startResultLoop(selectedHero, tierIdx, false);
+    return;
+  }
 
   const isTimeout = type === "timeout";
   const tierIdx = isTimeout
@@ -3444,41 +4146,133 @@ function showResult(type) {
   nextBtn.classList.toggle("hidden", !isTimeout);
   homeBtn.classList.toggle("hidden", !isTimeout);
   resultScreen.classList.remove("hidden");
+  if (isTimeout) {
+    setResultRetryButtonStyle();
+  }
   startResultLoop(selectedHero, tierIdx, isTimeout);
 }
 
-nextBtn.addEventListener("click", () => {
+function setResultRetryButtonStyle() {
+  if (!nextBtn || !homeBtn) return;
+
+  const applyFromHome = () => {
+    const homeRect = homeBtn.getBoundingClientRect();
+    const homeStyle = getComputedStyle(homeBtn);
+    const labelEl = Array.from(homeBtn.querySelectorAll("span, strong, b, em")).find(
+      (el) => (el.textContent || "").trim().length > 0
+    );
+    const labelStyle = labelEl ? getComputedStyle(labelEl) : homeStyle;
+
+    const fontSize = labelStyle.fontSize || homeStyle.fontSize;
+    const fontFamily = labelStyle.fontFamily || homeStyle.fontFamily;
+    const fontWeight = labelStyle.fontWeight || homeStyle.fontWeight;
+    const letterSpacing =
+      labelStyle.letterSpacing && labelStyle.letterSpacing !== "0px"
+        ? labelStyle.letterSpacing
+        : homeStyle.letterSpacing;
+    const lineHeight = labelStyle.lineHeight || homeStyle.lineHeight;
+    const gap = homeStyle.gap && homeStyle.gap !== "normal" ? homeStyle.gap : "8px";
+
+    nextBtn.innerHTML = `<span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;font-family:${fontFamily};font-size:${fontSize};font-weight:${fontWeight};line-height:1;">↻</span><span style="display:inline-flex;align-items:center;font-family:${fontFamily};font-size:${fontSize};font-weight:${fontWeight};letter-spacing:${letterSpacing};line-height:${lineHeight};">RETRY</span>`;
+
+    nextBtn.style.boxSizing = "border-box";
+    nextBtn.style.display = "flex";
+    nextBtn.style.alignItems = "center";
+    nextBtn.style.justifyContent = "center";
+    nextBtn.style.gap = gap;
+    nextBtn.style.padding = homeStyle.padding;
+    nextBtn.style.borderRadius = homeStyle.borderRadius;
+    nextBtn.style.fontFamily = fontFamily;
+    nextBtn.style.fontSize = fontSize;
+    nextBtn.style.fontWeight = fontWeight;
+    nextBtn.style.letterSpacing = letterSpacing;
+    nextBtn.style.lineHeight = lineHeight;
+
+    if (homeRect.width > 0) {
+      nextBtn.style.width = `${Math.round(homeRect.width)}px`;
+    }
+    if (homeRect.height > 0) {
+      const h = `${Math.round(homeRect.height)}px`;
+      nextBtn.style.height = h;
+      nextBtn.style.minHeight = h;
+    }
+  };
+
+  applyFromHome();
+  requestAnimationFrame(applyFromHome);
+}
+
+function openTrainingSelectPicker() {
+  clearInterval(timerId);
+  stopResultLoop();
+  clearSkillPopupImmediate();
+  stageIntroActive = false;
+  isPaused = wasPausedBeforeConfirm = isAnimating = false;
+  setPauseVisualState(false);
+
+  // 셀렉트 모드 상태는 유지하되 모달/시작화면으로 복귀
+  [nextStageOverlay, confirmScreen, resultScreen, titleScreen, subpageScreen, questScreen].forEach((el) => el?.classList.add("hidden"));
+  startScreen.classList.remove("hidden");
+  refreshHomeWidgets();
+  gugudanModal?.classList.remove("hidden");
+  setGugudanAccordionOpen(true);
+}
+
+nextBtn.addEventListener("click", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
   stopResultLoop();
   resultScreen.classList.add("hidden");
+
+  if (isTrainingMode && trainingSubMode === "select") {
+    openTrainingSelectPicker();
+    return;
+  }
+
   startStage();
 });
-homeBtn.addEventListener("click", goHome);
+
+homeBtn.addEventListener("click", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  stopResultLoop();
+  resultScreen.classList.add("hidden");
+  goHome();
+});
 
 let pendingOutOfTop10PopupId = null;
-let outOfTop10PopupEl = null;
 
 function ensureOutOfTop10PopupEl() {
-  if (outOfTop10PopupEl) return outOfTop10PopupEl;
-  const el = document.createElement("div");
-  el.id = "out-of-top10-popup";
-  el.className = "overlay out-of-top10-overlay hidden";
-  el.setAttribute("role", "dialog");
-  el.setAttribute("aria-modal", "true");
-  el.innerHTML = `
-    <div class="out-of-top10-card modern-panel">
-      <div id="out-of-top10-card-slot"></div>
+  let popup = document.getElementById("out-of-top10-popup");
+  if (popup) return popup;
+
+  popup = document.createElement("div");
+  popup.id = "out-of-top10-popup";
+  popup.className = "hidden";
+  popup.setAttribute("role", "dialog");
+  popup.setAttribute("aria-modal", "true");
+  popup.style.cssText =
+    "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,6,23,0.72);";
+
+  popup.innerHTML = `
+    <div style="width:100%;max-width:360px;background:#1e293b;border:1px solid rgba(250,204,21,0.45);border-radius:16px;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,0.55);color:#f8fafc;">
+      <div style="font-size:0.8rem;font-weight:800;letter-spacing:0.08em;color:#facc15;margin-bottom:10px;text-transform:uppercase;">NEW RECORD</div>
+      <div id="out-of-top10-card-slot" style="margin-bottom:14px;"></div>
+      <button id="out-of-top10-close-btn" type="button" style="width:100%;padding:10px 14px;border:none;border-radius:10px;background:#334155;color:#f8fafc;font-weight:800;letter-spacing:0.06em;cursor:pointer;">OK</button>
     </div>
   `;
-  const dismissPopup = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    el.classList.add("hidden");
+
+  const closePopup = () => {
+    popup.classList.add("hidden");
   };
-  el.addEventListener("click", dismissPopup);
-  el.addEventListener("pointerdown", dismissPopup, { passive: false });
-  appEl.appendChild(el);
-  outOfTop10PopupEl = el;
-  return el;
+
+  popup.addEventListener("click", (e) => {
+    if (e.target === popup) closePopup();
+  });
+  popup.querySelector("#out-of-top10-close-btn")?.addEventListener("click", closePopup);
+
+  document.body.appendChild(popup);
+  return popup;
 }
 
 function tryShowPendingOutOfTop10PopupOnce() {
@@ -3492,10 +4286,12 @@ function tryShowPendingOutOfTop10PopupOnce() {
 
   const popup = ensureOutOfTop10PopupEl();
   const slotEl = popup.querySelector("#out-of-top10-card-slot");
-
-  if (slotEl) slotEl.innerHTML = renderRecordRowHTML(sortedAll[idx], idx);
+  if (slotEl) {
+    slotEl.innerHTML = renderRecordRowHTML(sortedAll[idx], idx);
+  }
   popup.classList.remove("hidden");
 }
+
 function resumeGameFromPause() {
   if (!isPaused || gameState !== "playing" || isAnimating) return;
   isPaused = false;
@@ -3521,3 +4317,4 @@ function bindPauseBackdropDismiss() {
 }
 
 bindPauseBackdropDismiss();
+requestAnimationFrame(renderBattleLoop);
