@@ -1,6 +1,6 @@
-// Math Hero - The Quest v4.0.0
+// Math Hero - The Quest v4.3.0
 
-const APP_VERSION = "v4.1.4";
+const APP_VERSION = "v4.3.0";
 const TOTAL_STAGES = 6;
 const BOSS_STAGE = 6;
 const BOSS_MAX_HP = 10;
@@ -45,7 +45,7 @@ const DEV_NOTE_LINES = [
   "몬스터 모션 업데이트 완료.",
   "퀘스트 개발 완료.",
   "순위기록 개발 완료.",
-  "구구단 트레이닝 모드 개발중.",
+  "구구단 트레이닝 모드 개발완료.",
 ];
 
 const PRINCESS_SHEET_BASE = {
@@ -3782,7 +3782,7 @@ function handleCorrectAnswer() {
         return;
       }
 
-      if (isTrainingMode && trainingSubMode === "random") {
+      if (isTrainingMode && trainingSubMode === "select") {
         clearInterval(timerId);
         stageIntroActive = false;
         lockedApproachOffset = null;
@@ -3791,6 +3791,7 @@ function handleCorrectAnswer() {
         showResult("clear");
         return;
       }
+
 
       if (isBoss) {
         if (bossHp <= 0) startBossDefeatSequence();
@@ -4210,47 +4211,9 @@ function generateTrainingRandomQuestions(count = 9) {
 }
 
 function startGugudanRandomMode() {
-  clearInterval(timerId);
-  stopResultLoop();
-  clearSkillPopupImmediate();
-  clearLevelUpVisualEffects();
-  resetCutsceneFlags();
-
-  isTrainingMode = true;
-  trainingSubMode = "random";
-  trainingDan = randInt(1, 9);
-  currentStage = 1;
-  questionIndex = 1;
-  comboCount = 0;
-  attackCycleIndex = 0;
-  timeAttackElapsedMs = 0;
-  clearRecordedForRun = true;
-  userInput = "";
-  gameState = "playing";
-  isPaused = false;
-  wasPausedBeforeConfirm = false;
-  isAnimating = false;
-  trainingCutsceneBannerText = "RANK UP";
-  trainingCutsceneApplyNextTier = false;
-
-  closeGugudanModal();
-  [titleScreen, startScreen, subpageScreen, questScreen, confirmScreen, resultScreen].forEach((el) => el?.classList.add("hidden"));
-  resizeBattleCanvas();
-  preloadBattleAssets(false, selectedHero, currentStage);
-
-  monsterAlive = Array(9).fill(true);
-  generateRandomMonsterLayout();
-  stageQuestions = generateTrainingRandomQuestions(9);
-  updateHeroGearBadge();
-  updateComboBadge();
-  updateMonsterCountUI();
-  timeLeft = STAGE_TIME_LIMIT;
-  updateTimeGaugeVisual();
-  triggerStageBanner(currentStage);
-  loadQuestion();
-  startTimer();
+  const pickedDan = randInt(1, 9);
+  startTrainingSelectStage(pickedDan);
 }
-
 
 function showResult(type) {
   clearInterval(timerId);
@@ -4343,6 +4306,11 @@ function setResultRetryButtonStyle() {
   requestAnimationFrame(applyFromHome);
 }
 
+function startGugudanRandomMode() {
+  const pickedDan = randInt(1, 9);
+  startTrainingSelectStage(pickedDan);
+}
+
 function openTrainingSelectPicker() {
   clearInterval(timerId);
   stopResultLoop();
@@ -4351,12 +4319,10 @@ function openTrainingSelectPicker() {
   isPaused = wasPausedBeforeConfirm = isAnimating = false;
   setPauseVisualState(false);
 
-  // 셀렉트 모드 상태는 유지하되 모달/시작화면으로 복귀
   [nextStageOverlay, confirmScreen, resultScreen, titleScreen, subpageScreen, questScreen].forEach((el) => el?.classList.add("hidden"));
   startScreen.classList.remove("hidden");
   refreshHomeWidgets();
-  gugudanModal?.classList.remove("hidden");
-  setGugudanAccordionOpen(true);
+  openGugudanModal();
 }
 
 nextBtn.addEventListener("click", (e) => {
