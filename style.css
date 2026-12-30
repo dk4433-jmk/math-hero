@@ -89,6 +89,133 @@ button, .choice-btn, .key-btn {
   animation: screenShake 0.22s ease-out;
 }
 
+.gugudan-mode-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gugudan-inline-start-btn.hidden {
+  display: none;
+}
+
+.gugudan-option-btn.is-selected {
+  opacity: 0.72;
+}
+
+.gugudan-mode-slot .gugudan-option-btn {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.12s ease, background 0.12s ease;
+}
+
+/* ORDER 선택 시: ORDER는 위로, RANDOM은 아래로 이동하고 ORDER 자리에 START 배치 */
+.gugudan-menu-stack.is-order-start-open .gugudan-mode-slot[data-slot="order"] {
+  flex-direction: column-reverse;
+}
+
+.gugudan-menu-stack.is-order-start-open .gugudan-mode-slot[data-slot="order"] .gugudan-option-btn {
+  transform: translateY(-2px);
+}
+
+.gugudan-menu-stack.is-order-start-open .gugudan-mode-slot[data-slot="random"] .gugudan-option-btn {
+  transform: translateY(4px);
+}
+
+/* RANDOM 선택 시: ORDER는 위로, RANDOM은 아래로 이동하고 RANDOM 자리에 START 배치 */
+.gugudan-menu-stack.is-random-start-open .gugudan-mode-slot[data-slot="order"] .gugudan-option-btn {
+  transform: translateY(-4px);
+}
+
+.gugudan-menu-stack.is-random-start-open .gugudan-mode-slot[data-slot="random"] {
+  flex-direction: column-reverse;
+}
+
+.gugudan-menu-stack.is-random-start-open .gugudan-mode-slot[data-slot="random"] .gugudan-option-btn {
+  transform: translateY(2px);
+}
+
+@keyframes gugudanStartPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.gugudan-inline-start-btn {
+  margin-top: 0;
+  min-height: 58px;
+  animation: gugudanStartPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes gugudanAccordionExpand {
+  0% {
+    opacity: 0;
+    max-height: 0;
+    transform: translateY(-10px);
+  }
+  100% {
+    opacity: 1;
+    max-height: 520px;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gugudanDanItemIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+#gugudan-dan-accordion.is-expanding {
+  overflow: hidden;
+  transform-origin: top center;
+  will-change: max-height, opacity, transform;
+  animation: gugudanAccordionExpand 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+#gugudan-dan-accordion.is-expanding .gugudan-dan-btn {
+  opacity: 0;
+  animation: gugudanDanItemIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+#gugudan-dan-accordion.is-expanding .gugudan-dan-btn:nth-child(1) { animation-delay: 0.04s; }
+#gugudan-dan-accordion.is-expanding .gugudan-dan-btn:nth-child(2) { animation-delay: 0.08s; }
+#gugudan-dan-accordion.is-expanding .gugudan-dan-btn:nth-child(3) { animation-delay: 0.12s; }
+#gugudan-dan-accordion.is-expanding .gugudan-dan-btn:nth-child(4) { animation-delay: 0.16s; }
+#gugudan-dan-accordion.is-expanding .gugudan-dan-btn:nth-child(5) { animation-delay: 0.20s; }
+#gugudan-dan-accordion.is-expanding .gugudan-dan-btn:nth-child(6) { animation-delay: 0.24s; }
+#gugudan-dan-accordion.is-expanding .gugudan-dan-btn:nth-child(7) { animation-delay: 0.28s; }
+#gugudan-dan-accordion.is-expanding .gugudan-dan-btn:nth-child(8) { animation-delay: 0.32s; }
+#gugudan-dan-accordion.is-expanding .gugudan-dan-btn:nth-child(9) { animation-delay: 0.36s; }
+
+@keyframes gugudanAccordionCollapse {
+  0% {
+    opacity: 1;
+    max-height: 520px;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    max-height: 0;
+    transform: translateY(-8px);
+  }
+}
+
+#gugudan-dan-accordion.is-closing {
+  overflow: hidden;
+  transform-origin: top center;
+  will-change: max-height, opacity, transform;
+  animation: gugudanAccordionCollapse 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 #app.miss-flash::after {
   content: "";
   position: absolute;
@@ -1350,16 +1477,16 @@ button, .choice-btn, .key-btn {
   box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
 }
 
-.progress-dots.is-training-9 {
+#progress-dots.is-training-9 {
   gap: 4px;
 }
 
-.progress-dots.is-training-9 .dot {
+#progress-dots.is-training-9 .dot {
   width: 20px;
   height: 7px;
 }
 
-.progress-dots.is-training-9 .dot.active {
+#progress-dots.is-training-9 .dot.current {
   width: 24px;
 }
 
@@ -1706,15 +1833,15 @@ button, .choice-btn, .key-btn {
  }
 
 
- @media (max-height: 760px) {}
+ @media (max-height: 760px) {
   #app {
     --top-safe-pad: 14px;
     --battle-stage-h: clamp(112px, 15.5dvh, 146px);
     --question-row-h: 17px;
     --meta-list-gap: 5px;
     --control-gap: 6px;
+   }
   }
-
   .game-title {
     font-size: 26px;
   }
@@ -2031,11 +2158,6 @@ button, .choice-btn, .key-btn {
 
 .gugudan-dan-btn:active,
 .gugudan-dan-btn.is-pressed,
-.gugudan-dan-btn.active {
-  transform: scale(0.97);
-  border-color: #38bdf8;
-  background: rgba(56, 189, 248, 0.25);
-}
 
 .gugudan-close-btn {
   margin-top: 12px;

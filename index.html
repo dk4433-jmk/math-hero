@@ -365,27 +365,38 @@
     <p id="gugudan-modal-title" class="confirm-modal-title">TRAINING</p>
 
     <div class="gugudan-menu-stack">
-      <button type="button" id="btn-gugudan-seq" class="gugudan-option-btn">
-        <span class="btn-icon gugudan-sym">1×1 → 9×9</span>
-        <span class="gugudan-sub"><span class="gugudan-sub-icon">→</span>ORDER</span>
+      <div class="gugudan-mode-slot" data-slot="order">
+         <button type="button" id="btn-gugudan-order-start" class="primary-btn gugudan-inline-start-btn hidden" data-start-mode="order">
+            <span class="cta-icon">▶</span>
+            <span class="cta-sub">START · ORDER</span>
+         </button>
+         <button type="button" id="btn-gugudan-seq" class="gugudan-option-btn">
+            <span class="btn-icon gugudan-sym">1×1 → 9×9</span>
+            <span class="gugudan-sub"><span class="gugudan-sub-icon">→</span>ORDER</span>
+         </button>
+        </div>
+
+        <div class="gugudan-mode-slot" data-slot="random">
+         <button type="button" id="btn-gugudan-random-start" class="primary-btn gugudan-inline-start-btn hidden" data-start-mode="random">
+            <span class="cta-icon">▶</span>
+            <span class="cta-sub">START · RANDOM</span>
+         </button>
+         <button type="button" id="btn-gugudan-rand" class="gugudan-option-btn">
+            <span class="btn-icon gugudan-sym">? × ?</span>
+            <span class="gugudan-sub"><span class="gugudan-sub-icon">⇄</span>RANDOM</span>
+         </button>
+       </div>
+ 
+      <button type="button" id="btn-gugudan-select-toggle" class="gugudan-option-btn" aria-expanded="false" aria-controls="gugudan-dan-accordion">
+        <span class="btn-icon gugudan-sym">1~9 <span class="gugudan-arrow">▼</span></span>
+        <span class="gugudan-sub">
+          <svg class="gugudan-sub-icon gugudan-target-svg" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <circle cx="8" cy="8" r="2.1" fill="currentColor" />
+          </svg>
+          SELECT
+        </span>
       </button>
-
-      <button type="button" id="btn-gugudan-rand" class="gugudan-option-btn">
-        <span class="btn-icon gugudan-sym">? × ?</span>
-        <span class="gugudan-sub"><span class="gugudan-sub-icon">⇄</span>RANDOM</span>
-      </button>
-
-     <button type="button" id="btn-gugudan-select-toggle" class="gugudan-option-btn" aria-expanded="false" aria-controls="gugudan-dan-accordion">
-         <span class="btn-icon gugudan-sym">1~9 <span class="gugudan-arrow">▼</span></span>
-         <span class="gugudan-sub">
-            <svg class="gugudan-sub-icon gugudan-target-svg" viewBox="0 0 16 16" aria-hidden="true">
-                <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6" />
-                <circle cx="8" cy="8" r="2.1" fill="currentColor" />
-            </svg>
-             SELECT
-         </span>
-     </button>
-
 
       <div id="gugudan-dan-accordion" class="gugudan-accordion hidden">
         <div class="gugudan-dan-list">
@@ -407,6 +418,7 @@
     </button>
   </div>
 </div>
+
 
 
   <script src="game.js?v=4.0.0"></script>

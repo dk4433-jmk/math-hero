@@ -44,7 +44,7 @@ const DEV_NOTE_LINES = [
   "기사/공주 캐릭터 디자인, 모션 업데이트 완료.",
   "몬스터 모션 업데이트 완료.",
   "퀘스트 개발 완료.",
-  "타임 어택 개발 완료.",
+  "순위기록 개발 완료.",
   "구구단 트레이닝 모드 개발중.",
 ];
 
@@ -3762,7 +3762,7 @@ function handleCorrectAnswer() {
     lockedApproachOffset = null;
     attackingTargetIdx = -1;
 
-    if (remaining <= 0 || questionIndex >= targetCount) {
+   if (remaining <= 0 || questionIndex >= targetCount) {
       if (isTrainingMode && trainingSubMode === "order") {
         if (currentStage < 9) {
           startLevelUpCutscene(false);
@@ -3782,19 +3782,13 @@ function handleCorrectAnswer() {
         return;
       }
 
-      if (isTrainingMode && trainingSubMode === "select") {
+      if (isTrainingMode && trainingSubMode === "random") {
         clearInterval(timerId);
         stageIntroActive = false;
         lockedApproachOffset = null;
         attackingTargetIdx = -1;
-        heroX = Math.round(pixelW * 0.5);
-        heroYOffset = 0;
-        heroScale = 1.0;
-        activeMotion = "victory";
-        lockedHeroFrame = selectedHero === "princess" ? 6 : 4;
-        gameState = "select_victory_tap";
-        nextStagePrompt.textContent = "TAP FOR VICTORY";
-        nextStageOverlay.classList.remove("hidden");
+        isAnimating = false;
+        showResult("clear");
         return;
       }
 
@@ -3875,6 +3869,9 @@ function startGugudanOrderMode() {
   clearInterval(timerId);
   stopResultLoop();
   clearSkillPopupImmediate();
+  clearLevelUpVisualEffects();
+  resetCutsceneFlags();
+
   isTrainingMode = true;
   trainingSubMode = "order";
   trainingDan = 1;
@@ -3887,6 +3884,7 @@ function startGugudanOrderMode() {
   userInput = "";
   gameState = "playing";
   isPaused = false;
+  wasPausedBeforeConfirm = false;
   isAnimating = false;
   trainingCutsceneBannerText = "RANK UP";
   trainingCutsceneApplyNextTier = true;
@@ -3898,15 +3896,39 @@ function startGugudanOrderMode() {
   setupTrainingStage(1, false);
 }
 
+
 function setupTrainingStage(dan, triggerCutsceneIfNeeded = false) {
   trainingDan = Math.max(1, Math.min(9, Number(dan) || 1));
   currentStage = trainingDan;
   questionIndex = 1;
   userInput = "";
   isAnimating = false;
+  isPaused = false;
+  wasPausedBeforeConfirm = false;
+  lockedApproachOffset = null;
+  attackingTargetIdx = -1;
   monsterOverridePos = {};
   monsterActionState = {};
   dyingMonsters = [];
+  magicProjectiles = [];
+  chargeOrbs = [];
+  activeBeams = [];
+  clearLevelUpVisualEffects();
+  resetCutsceneFlags();
+  setPauseVisualState(false);
+
+  gameState = "playing";
+  stageIntroActive = true;
+  stageIntroStartMs = performance.now();
+  stageIntroPausedElapsedMs = 0;
+  stageIntroLastNowMs = stageIntroStartMs;
+  heroX = -42;
+  heroYOffset = 0;
+  heroScale = 1;
+  activeMotion = selectedHero === "princess" ? "enter" : "run";
+  motionFrame = 0;
+  monsterHitIndex = -1;
+  monsterHitTimer = 0;
 
   stageQuestions = generateTrainingOrderQuestions(trainingDan);
   monsterAlive = Array(9).fill(true);
@@ -3917,6 +3939,9 @@ function setupTrainingStage(dan, triggerCutsceneIfNeeded = false) {
   updateMonsterCountUI();
   timeLeft = STAGE_TIME_LIMIT;
   updateTimeGaugeVisual();
+  if (!triggerCutsceneIfNeeded) {
+    triggerStageBanner(currentStage);
+  }
   loadQuestion();
   startTimer();
 
@@ -3965,61 +3990,6 @@ document.querySelectorAll("#gugudan-dan-accordion .gugudan-dan-btn").forEach((bt
   });
 });
 
-
-function onTrainingSelectStageCleared() {
-  gameState = "select_tap_victory"; // 또는 기존 탭 대기 상태와 동일하게 처리
-  // 화면에 "TAP FOR VICTORY" 문구 표시 (기존 탭 프롬프트 요소가 있다면 재활용)
-  showTapForVictoryPrompt();
-}
-
-function handleSelectTapVictory() {
-  if (gameState !== "select_tap_victory") return;
-  hideTapForVictoryPrompt();
-
-  // 새 페이지/버튼 없이 기존 타임업 화면 재활용
-  gameState = "timeup"; // 기존 타임업 화면을 띄우는 상태값
-  selectVictoryAnimActive = true;
-  selectVictoryStartMs = performance.now();
-
-  // 기존 타임업 오버레이 표시 (내부에 '홈으로' / '트레이닝 메뉴' 선택 버튼 연결)
-  openExistingTimeupScreen({
-    modeLabel: `TRAINING SELECT · ${trainingDan}단`,
-    isVictory: true,
-    onHome: () => {
-      selectVictoryAnimActive = false;
-      returnToHome();
-    },
-    onTrainingMenu: () => {
-      selectVictoryAnimActive = false;
-      returnToTrainingMenu(); // 트레이닝 모드 모달/화면으로 복귀
-    },
-  });
-}
-
-function renderSelectResultHeroVictory(now) {
-  if (!selectVictoryAnimActive) return;
-
-  const centerX = Math.round(pixelW * 0.5);
-  const baseY = PIXEL_H - 33 + Math.round(GRASS_THICKNESS * 0.65);
-  const beat = Math.floor((now - selectVictoryStartMs) / 240);
-  const victoryFrames = selectedHero === "princess" ? [6, 7] : [4, 9];
-  const frameIdx = victoryFrames[beat % victoryFrames.length];
-
-  activeMotion = "victory";
-  lockedHeroFrame = frameIdx;
-  heroX = centerX;
-  heroYOffset = 0;
-  heroScale = 1.0;
-
-  // 기존 캐릭터 드로우 호출부에서 heroX, lockedHeroFrame, activeMotion을 읽도록 맞춰주세요.
-  drawHero(battleCtx, heroX, baseY + heroYOffset, {
-    motion: activeMotion,
-    frame: lockedHeroFrame,
-    scale: heroScale,
-    tick: animTick,
-  });
-}
-
 function handleWrongAnswer() {
   isAnimating = true;
   stageIntroActive = false;
@@ -4055,17 +4025,69 @@ const gugudanRandBtn = document.getElementById("btn-gugudan-rand");
 const gugudanSelectToggleBtn = document.getElementById("btn-gugudan-select-toggle");
 const gugudanDanAccordion = document.getElementById("gugudan-dan-accordion");
 
+function setGugudanActiveOption(modeKey) {
+  const optionMap = {
+    order: gugudanSeqBtn,
+    random: gugudanRandBtn,
+    select: gugudanSelectToggleBtn,
+  };
+
+  [gugudanSeqBtn, gugudanRandBtn, gugudanSelectToggleBtn].forEach((el) => {
+    el?.classList.remove("active", "is-pressed");
+  });
+
+  const activeBtn = optionMap[modeKey];
+  activeBtn?.classList.add("active");
+}
+
+let gugudanAccordionHideTimer = null;
+
 function setGugudanAccordionOpen(isOpen) {
-  gugudanDanAccordion?.classList.toggle("hidden", !isOpen);
-  gugudanSelectToggleBtn?.setAttribute("aria-expanded", String(isOpen));
+  if (!gugudanDanAccordion) return;
+
+  if (gugudanAccordionHideTimer) {
+    clearTimeout(gugudanAccordionHideTimer);
+    gugudanAccordionHideTimer = null;
+  }
+
+  gugudanDanAccordion.classList.remove("is-expanding", "is-closing");
+
+  if (isOpen) {
+    gugudanDanAccordion.classList.remove("hidden");
+    void gugudanDanAccordion.offsetWidth;
+    gugudanDanAccordion.classList.add("is-expanding");
+  } else {
+    if (gugudanDanAccordion.classList.contains("hidden")) {
+      gugudanSelectToggleBtn?.setAttribute("aria-expanded", "false");
+      return;
+    }
+
+    void gugudanDanAccordion.offsetWidth;
+    gugudanDanAccordion.classList.add("is-closing");
+
+    gugudanAccordionHideTimer = setTimeout(() => {
+      gugudanDanAccordion.classList.remove("is-closing");
+      gugudanDanAccordion.classList.add("hidden");
+      gugudanAccordionHideTimer = null;
+    }, 300);
+  }
+
+  gugudanSelectToggleBtn?.setAttribute("aria-expanded", String(Boolean(isOpen)));
 }
 
 function openGugudanModal() {
+  setGugudanInlineStartMode(null);
   setGugudanAccordionOpen(false);
+  if (isTrainingMode && (trainingSubMode === "order" || trainingSubMode === "random" || trainingSubMode === "select")) {
+    setGugudanActiveOption(trainingSubMode);
+  } else {
+    setGugudanActiveOption(null);
+  }
   gugudanModal?.classList.remove("hidden");
 }
 
 function closeGugudanModal() {
+  setGugudanInlineStartMode(null);
   gugudanModal?.classList.add("hidden");
   setGugudanAccordionOpen(false);
 }
@@ -4084,31 +4106,150 @@ gugudanModal?.addEventListener("click", (e) => {
   }
 });
 
+const gugudanMenuStack = document.querySelector("#gugudan-modal .gugudan-menu-stack");
+const gugudanOrderStartBtn = document.getElementById("btn-gugudan-order-start");
+const gugudanRandomStartBtn = document.getElementById("btn-gugudan-random-start");
+let pendingGugudanStartMode = null; // null | "order" | "random"
+
+function syncStartButtonHeightToOption(startBtn, optionBtn) {
+  if (!startBtn || !optionBtn) return;
+
+  const rect = optionBtn.getBoundingClientRect();
+  const h = Math.round(rect.height || optionBtn.offsetHeight || 0);
+  const w = Math.round(rect.width || optionBtn.offsetWidth || 0);
+
+  startBtn.style.boxSizing = "border-box";
+  startBtn.style.margin = "0";
+  if (h > 0) {
+    startBtn.style.height = `${h}px`;
+    startBtn.style.minHeight = `${h}px`;
+    startBtn.style.maxHeight = `${h}px`;
+  }
+  if (w > 0) {
+    startBtn.style.width = `${w}px`;
+  }
+}
+
+function setGugudanInlineStartMode(mode) {
+  pendingGugudanStartMode = mode;
+
+  if (gugudanOrderStartBtn) {
+    gugudanOrderStartBtn.innerHTML = `<span class="cta-icon">▶</span><span class="cta-sub">START · ORDER</span>`;
+  }
+  if (gugudanRandomStartBtn) {
+    gugudanRandomStartBtn.innerHTML = `<span class="cta-icon">▶</span><span class="cta-sub">START · RANDOM</span>`;
+  }
+
+  if (mode === "order" && gugudanOrderStartBtn && gugudanSeqBtn) {
+    syncStartButtonHeightToOption(gugudanOrderStartBtn, gugudanSeqBtn);
+  }
+  if (mode === "random" && gugudanRandomStartBtn && gugudanRandBtn) {
+    syncStartButtonHeightToOption(gugudanRandomStartBtn, gugudanRandBtn);
+  }
+
+  gugudanOrderStartBtn?.classList.toggle("hidden", mode !== "order");
+  gugudanRandomStartBtn?.classList.toggle("hidden", mode !== "random");
+  gugudanSeqBtn?.classList.toggle("hidden", mode === "order");
+  gugudanRandBtn?.classList.toggle("hidden", mode === "random");
+
+  if (mode === "order") {
+    setGugudanActiveOption("order");
+  } else if (mode === "random") {
+    setGugudanActiveOption("random");
+  } else {
+    setGugudanActiveOption(null);
+  }
+}
+
 gugudanSelectToggleBtn?.addEventListener("click", () => {
+  setGugudanInlineStartMode(null);
   const willOpen = gugudanDanAccordion?.classList.contains("hidden");
   setGugudanAccordionOpen(Boolean(willOpen));
+  setGugudanActiveOption("select");
 });
 
 gugudanSeqBtn?.addEventListener("click", () => {
-  [gugudanSeqBtn, gugudanRandBtn, gugudanSelectToggleBtn].forEach((el) => el?.classList.remove("active"));
-  gugudanSeqBtn.classList.add("active");
-  startGugudanOrderMode();
+  setGugudanAccordionOpen(false);
+  setGugudanInlineStartMode(pendingGugudanStartMode === "order" ? null : "order");
 });
 
 gugudanRandBtn?.addEventListener("click", () => {
-  [gugudanSeqBtn, gugudanRandBtn, gugudanSelectToggleBtn].forEach((el) => el?.classList.remove("active"));
-  gugudanRandBtn.classList.add("active");
-  // RANDOM 모드는 다음 단계에서 연결
+  setGugudanAccordionOpen(false);
+  setGugudanInlineStartMode(pendingGugudanStartMode === "random" ? null : "random");
 });
 
-
-document.querySelectorAll("#gugudan-dan-accordion .gugudan-dan-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll("#gugudan-dan-accordion .gugudan-dan-btn").forEach((el) => el.classList.remove("active"));
-    btn.classList.add("active");
-    // 선택된 단(btn.dataset.dan) 시작 로직은 다음 단계에서 연결
-  });
+gugudanOrderStartBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  startGugudanOrderMode();
 });
+
+gugudanRandomStartBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  startGugudanRandomMode();
+});
+
+function generateTrainingRandomQuestions(count = 9) {
+  const list = [];
+  const seen = new Set();
+  let guard = 0;
+  while (list.length < count && guard++ < 200) {
+    const a = randInt(1, 9);
+    const b = randInt(1, 9);
+    const key = `${a}×${b}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      list.push({ text: `${a} × ${b}`, answer: a * b });
+    }
+  }
+  while (list.length < count) {
+    const a = randInt(1, 9);
+    const b = randInt(1, 9);
+    list.push({ text: `${a} × ${b}`, answer: a * b });
+  }
+  return list;
+}
+
+function startGugudanRandomMode() {
+  clearInterval(timerId);
+  stopResultLoop();
+  clearSkillPopupImmediate();
+  clearLevelUpVisualEffects();
+  resetCutsceneFlags();
+
+  isTrainingMode = true;
+  trainingSubMode = "random";
+  trainingDan = randInt(1, 9);
+  currentStage = 1;
+  questionIndex = 1;
+  comboCount = 0;
+  attackCycleIndex = 0;
+  timeAttackElapsedMs = 0;
+  clearRecordedForRun = true;
+  userInput = "";
+  gameState = "playing";
+  isPaused = false;
+  wasPausedBeforeConfirm = false;
+  isAnimating = false;
+  trainingCutsceneBannerText = "RANK UP";
+  trainingCutsceneApplyNextTier = false;
+
+  closeGugudanModal();
+  [titleScreen, startScreen, subpageScreen, questScreen, confirmScreen, resultScreen].forEach((el) => el?.classList.add("hidden"));
+  resizeBattleCanvas();
+  preloadBattleAssets(false, selectedHero, currentStage);
+
+  monsterAlive = Array(9).fill(true);
+  generateRandomMonsterLayout();
+  stageQuestions = generateTrainingRandomQuestions(9);
+  updateHeroGearBadge();
+  updateComboBadge();
+  updateMonsterCountUI();
+  timeLeft = STAGE_TIME_LIMIT;
+  updateTimeGaugeVisual();
+  triggerStageBanner(currentStage);
+  loadQuestion();
+  startTimer();
+}
 
 
 function showResult(type) {
