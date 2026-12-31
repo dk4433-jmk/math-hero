@@ -1,6 +1,6 @@
-// Math Hero - The Quest v4.3.1
+// Math Hero - The Quest v4.3.2
 
-const APP_VERSION = "v4.3.1";
+const APP_VERSION = "v4.3.2";
 const TOTAL_STAGES = 6;
 const BOSS_STAGE = 6;
 const BOSS_MAX_HP = 10;
@@ -2027,6 +2027,8 @@ function completeLevelUpCutsceneAndExit(now, skipReadyExit = false) {
   nextStageOverlay.classList.add("hidden");
 
   if (skipReadyExit) {
+    heroX = pixelW + 54;
+    activeMotion = selectedHero === "princess" ? "exit" : "run";
     advanceToNextTrainingOrStage();
     return;
   }
@@ -2040,8 +2042,8 @@ function completeLevelUpCutsceneAndExit(now, skipReadyExit = false) {
 function updateLevelUpCutsceneFrame(now) {
   const elapsed = Math.max(0, now - levelUpStartMs);
   const trainSpec = isTrainingMode && (trainingSubMode === "order" || trainingSubMode === "select")
-  ? getTrainingOrderSpec(currentStage)
-  : null;
+    ? getTrainingOrderSpec(currentStage)
+    : null;
   const isRankHoldOnly = Boolean(trainSpec && !trainSpec.rankUpOnClear);
   const nextTierIdx = trainSpec
     ? (trainSpec.rankUpOnClear ? trainSpec.nextTierIdx : trainSpec.startTierIdx)
@@ -2051,11 +2053,12 @@ function updateLevelUpCutsceneFrame(now) {
 
   lockedHeroFrame = null;
 
-  // 랭크 유지 스테이지(3, 5, 7단): 중앙 이동 -> 승리포즈(이펙트 포함) -> 우측 퇴장 후 바로 다음 단 전환
+  // 랭크 유지 스테이지(3, 5, 7단): 중앙 이동 -> 승리포즈(이펙트 포함) -> 우측 화면 밖 퇴장 후 다음 단 전환
   if (isRankHoldOnly) {
     const moveEndMs = 550;
     const victoryEndMs = moveEndMs + 1150;
-    const exitEndMs = victoryEndMs + 650;
+    const exitDurationMs = 700;
+    const exitEndMs = victoryEndMs + exitDurationMs;
 
     levelUpRankBannerActive = false;
     levelUpUseNextTier = false;
@@ -2104,7 +2107,8 @@ function updateLevelUpCutsceneFrame(now) {
     }
 
     if (elapsed < exitEndMs) {
-      const exitP = Math.min(1, Math.max(0, (elapsed - victoryEndMs) / (exitEndMs - victoryEndMs)));
+      clearLevelUpVisualEffects();
+      const exitP = Math.min(1, Math.max(0, (elapsed - victoryEndMs) / exitDurationMs));
       const exitTargetX = pixelW + 54;
       heroX = centerX + (exitTargetX - centerX) * exitP;
       activeMotion = selectedHero === "princess" ? "exit" : "run";
@@ -2112,6 +2116,7 @@ function updateLevelUpCutsceneFrame(now) {
     }
 
     heroX = pixelW + 54;
+    activeMotion = selectedHero === "princess" ? "exit" : "run";
     completeLevelUpCutsceneAndExit(now, true);
     return;
   }
@@ -2629,15 +2634,23 @@ function renderBattleLoop(now = performance.now()) {
     }
   }
 
+  const isRankHoldExit =
+    gameState === "levelup_cutscene" &&
+    isTrainingMode &&
+    (trainingSubMode === "order" || trainingSubMode === "select") &&
+    !getTrainingOrderSpec(currentStage)?.rankUpOnClear;
+
   const drawX = stageIntroActive
     ? Math.max(-42, Math.min(HERO_BASE_X, heroX))
-    : gameState === "levelup_ready"
+    : isRankHoldExit
       ? Math.max(63, Math.min(pixelW + 54, heroX))
-      : isCutscene
-        ? Math.max(63, Math.min(pixelW - 63, heroX))
-        : selectedHero === "princess"
-          ? HERO_BASE_X
-          : Math.max(63, Math.min(pixelW - 36, heroX));
+      : gameState === "levelup_ready"
+        ? Math.max(63, Math.min(pixelW + 54, heroX))
+        : isCutscene
+          ? Math.max(63, Math.min(pixelW - 63, heroX))
+          : selectedHero === "princess"
+            ? HERO_BASE_X
+            : Math.max(63, Math.min(pixelW - 36, heroX));
   drawHeroFromAsset(battleCtx, selectedHero, displayTierIdx, drawX, heroGroundY + heroYOffset, heroH, activeMotion, motionFrame, animTick);
 
   drawChargeOrbs(battleCtx, now);
@@ -4134,28 +4147,39 @@ function syncStartButtonHeightToOption(startBtn, optionBtn) {
 function setGugudanInlineStartMode(mode) {
   pendingGugudanStartMode = mode;
 
+  const isOrderStart = mode === "order";
+  const isRandomStart = mode === "random";
+
   if (gugudanOrderStartBtn) {
-    gugudanOrderStartBtn.innerHTML = `<span class="cta-icon">▶</span><span class="cta-sub">START · ORDER</span>`;
+    gugudanOrderStartBtn.innerHTML = `
+      <span class="btn-icon gugudan-sym">1×1 → 9×9</span>
+      <span class="gugudan-start-caption"><span class="gugudan-start-arrow">▶</span>START · ORDER</span>
+    `;
+    gugudanOrderStartBtn.classList.toggle("hidden", !isOrderStart);
+    gugudanOrderStartBtn.classList.toggle("is-inline-start-ready", isOrderStart);
+    if (isOrderStart && gugudanSeqBtn) {
+      syncStartButtonHeightToOption(gugudanOrderStartBtn, gugudanSeqBtn);
+    }
   }
+
   if (gugudanRandomStartBtn) {
-    gugudanRandomStartBtn.innerHTML = `<span class="cta-icon">▶</span><span class="cta-sub">START · RANDOM</span>`;
+    gugudanRandomStartBtn.innerHTML = `
+      <span class="btn-icon gugudan-sym">? × ?</span>
+      <span class="gugudan-start-caption"><span class="gugudan-start-arrow">▶</span>START · RANDOM</span>
+    `;
+    gugudanRandomStartBtn.classList.toggle("hidden", !isRandomStart);
+    gugudanRandomStartBtn.classList.toggle("is-inline-start-ready", isRandomStart);
+    if (isRandomStart && gugudanRandBtn) {
+      syncStartButtonHeightToOption(gugudanRandomStartBtn, gugudanRandBtn);
+    }
   }
 
-  if (mode === "order" && gugudanOrderStartBtn && gugudanSeqBtn) {
-    syncStartButtonHeightToOption(gugudanOrderStartBtn, gugudanSeqBtn);
-  }
-  if (mode === "random" && gugudanRandomStartBtn && gugudanRandBtn) {
-    syncStartButtonHeightToOption(gugudanRandomStartBtn, gugudanRandBtn);
-  }
+  gugudanSeqBtn?.classList.toggle("hidden", isOrderStart);
+  gugudanRandBtn?.classList.toggle("hidden", isRandomStart);
 
-  gugudanOrderStartBtn?.classList.toggle("hidden", mode !== "order");
-  gugudanRandomStartBtn?.classList.toggle("hidden", mode !== "random");
-  gugudanSeqBtn?.classList.toggle("hidden", mode === "order");
-  gugudanRandBtn?.classList.toggle("hidden", mode === "random");
-
-  if (mode === "order") {
+  if (isOrderStart) {
     setGugudanActiveOption("order");
-  } else if (mode === "random") {
+  } else if (isRandomStart) {
     setGugudanActiveOption("random");
   } else {
     setGugudanActiveOption(null);

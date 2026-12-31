@@ -103,6 +103,41 @@ button, .choice-btn, .key-btn {
   opacity: 0.72;
 }
 
+.gugudan-inline-start-btn.is-inline-start-ready {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 12px;
+  color: #ffffff;
+}
+
+.gugudan-inline-start-btn.is-inline-start-ready .gugudan-sym {
+  font-size: 20px;
+  line-height: 1.05;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #ffffff;
+}
+
+.gugudan-inline-start-btn.is-inline-start-ready .gugudan-start-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  line-height: 1;
+  color: #ffffff;
+}
+
+.gugudan-inline-start-btn.is-inline-start-ready .gugudan-start-arrow {
+  font-size: 10px;
+  line-height: 1;
+  color: #ffffff;
+}
+
 .gugudan-mode-slot .gugudan-option-btn {
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.12s ease, background 0.12s ease;
 }
@@ -158,7 +193,7 @@ button, .choice-btn, .key-btn {
   }
   100% {
     opacity: 1;
-    max-height: 520px;
+    max-height: 36dvh;
     transform: translateY(0);
   }
 }
@@ -176,7 +211,6 @@ button, .choice-btn, .key-btn {
 
 #gugudan-dan-accordion {
   max-height: 36dvh;
-  max-height: 36vh;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
@@ -188,10 +222,19 @@ button, .choice-btn, .key-btn {
 }
 
 #gugudan-dan-accordion.is-expanding {
-  overflow: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   transform-origin: top center;
   will-change: max-height, opacity, transform;
   animation: gugudanAccordionExpand 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+#gugudan-dan-accordion.is-closing {
+  overflow: hidden;
+  transform-origin: top center;
+  will-change: max-height, opacity, transform;
+  animation: gugudanAccordionCollapse 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 #gugudan-dan-accordion.is-expanding .gugudan-dan-btn {
@@ -220,13 +263,6 @@ button, .choice-btn, .key-btn {
     max-height: 0;
     transform: translateY(-8px);
   }
-}
-
-#gugudan-dan-accordion.is-closing {
-  overflow: hidden;
-  transform-origin: top center;
-  will-change: max-height, opacity, transform;
-  animation: gugudanAccordionCollapse 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 #app.miss-flash::after {
@@ -2170,7 +2206,11 @@ button, .choice-btn, .key-btn {
 }
 
 .gugudan-dan-btn:active,
-.gugudan-dan-btn.is-pressed,
+.gugudan-dan-btn.is-pressed {
+  transform: scale(0.97);
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.24);
+}
 
 .gugudan-close-btn {
   margin-top: 12px;
