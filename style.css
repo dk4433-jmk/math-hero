@@ -174,6 +174,19 @@ button, .choice-btn, .key-btn {
   }
 }
 
+#gugudan-dan-accordion {
+  max-height: 36dvh;
+  max-height: 36vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+#gugudan-dan-accordion.hidden {
+  max-height: 0;
+  overflow: hidden;
+}
+
 #gugudan-dan-accordion.is-expanding {
   overflow: hidden;
   transform-origin: top center;

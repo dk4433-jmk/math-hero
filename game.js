@@ -1,6 +1,6 @@
-// Math Hero - The Quest v4.3.0
+// Math Hero - The Quest v4.3.1
 
-const APP_VERSION = "v4.3.0";
+const APP_VERSION = "v4.3.1";
 const TOTAL_STAGES = 6;
 const BOSS_STAGE = 6;
 const BOSS_MAX_HP = 10;
