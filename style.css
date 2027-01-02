@@ -34,7 +34,7 @@ button, .choice-btn, .key-btn {
   --credit-h: 22px;
   position: relative;
   width: 100%;
-  max-width: min(430px, 100vw);
+  max-width: min(390px, 100vw);
   height: min(calc(100svh - 12px), 860px);
   max-height: calc(100svh - 12px);
   background: linear-gradient(180deg, #111827 0%, #0b101b 100%);
@@ -65,7 +65,7 @@ button, .choice-btn, .key-btn {
   #app {
     --top-safe-pad: 20px;
     --battle-stage-h: 164px;
-    max-width: 440px;
+    max-width: 390px;
   }
 }
 
