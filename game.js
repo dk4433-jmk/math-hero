@@ -1,6 +1,6 @@
-// Math Hero - The Quest v4.3.2
+// Math Hero - The Quest v4.3.3
 
-const APP_VERSION = "v4.3.2";
+const APP_VERSION = "v4.3.3";
 const TOTAL_STAGES = 6;
 const BOSS_STAGE = 6;
 const BOSS_MAX_HP = 10;
@@ -744,12 +744,46 @@ function syncBottomVersionLabel() {
 function refreshHomeWidgets() {
   syncBottomVersionLabel();
   syncDevNote();
+  bindDevNoteToggle();
   syncQuestBadgeDot();
   syncRecordsBadgeDot();
   initModeSymbolFeedback();
   renderHeroSelectionPreviews();
 }
 
+function bindDevNoteToggle() {
+  const noteEl = document.getElementById("dev-note");
+  if (!noteEl || noteEl.dataset.toggleBound === "true") return;
+
+  const titleEl = noteEl.querySelector(".dev-note-title");
+  const syncAriaState = () => {
+    const isExpanded = !noteEl.classList.contains("is-collapsed");
+    noteEl.setAttribute("aria-expanded", String(isExpanded));
+    if (titleEl) {
+      titleEl.setAttribute("aria-expanded", String(isExpanded));
+    }
+  };
+
+  const toggleNote = (e) => {
+    e.stopPropagation();
+    noteEl.classList.toggle("is-collapsed");
+    syncAriaState();
+  };
+
+  noteEl.setAttribute("role", "button");
+  noteEl.setAttribute("tabindex", "0");
+  syncAriaState();
+
+  noteEl.addEventListener("click", toggleNote);
+  noteEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      toggleNote(e);
+    }
+  });
+
+  noteEl.dataset.toggleBound = "true";
+}
 
 function wrapSymbolTextNodeInButton(btn) {
   if (btn.querySelector(".mode-sym")) return;

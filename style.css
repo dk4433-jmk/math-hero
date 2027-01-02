@@ -290,22 +290,51 @@ button, .choice-btn, .key-btn {
 }
 
 .home-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  background: #070d19; /* 기존 배경색/그라데이션 유지 */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: flex-start;
   padding-top: calc(10px + env(safe-area-inset-top, 0px));
-  padding-bottom: calc(36px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   gap: 0;
 }
 
+.home-overlay > * {
+  width: 100%;
+  max-width: 460px; /* 원래 앱/홈 화면이 쓰던 최대 폭에 맞게 조절하세요 */
+}
+
+
 .home-main {
+  position: relative;
   width: 100%;
   flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   gap: 7px;
+  z-index: 1;
 }
 
+.home-center-group {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  position: relative;
+  z-index: 1;
+}
 /* ==================== RECORDS PAGE ==================== */
 .records-overlay {
   justify-content: flex-start;
@@ -852,21 +881,34 @@ button, .choice-btn, .key-btn {
 }
 
 .dev-note {
+  position: relative;
+  z-index: 15;
   width: 100%;
   padding: 7px 11px;
   border-radius: 12px;
-  background: rgba(15, 23, 42, 0.88);
-  border-color: rgba(253, 224, 71, 0.36);
+  background: rgba(15, 23, 42, 0.96);
+  backdrop-filter: blur(12px);
+  border-color: rgba(253, 224, 71, 0.42);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
   flex-shrink: 0;
   text-align: left;
 }
 
 .dev-note-title {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
   font-size: 11.5px;
   font-weight: 900;
   letter-spacing: 1.8px;
   color: #fde047;
   margin-bottom: 3px;
+  cursor: pointer;
+}
+
+.dev-note.is-collapsed .dev-note-title {
+  margin-bottom: 0;
 }
 
 .dev-note-list {
@@ -885,6 +927,17 @@ button, .choice-btn, .key-btn {
   content: "· ";
   color: #38bdf8;
   font-weight: 900;
+}
+
+.dev-note-arrow {
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0;
+  color: #fde047;
+}
+
+.dev-note.is-collapsed .dev-note-list {
+  display: none;
 }
 
 .home-header {
@@ -1079,6 +1132,28 @@ button, .choice-btn, .key-btn {
 
 .home-start-btn {
   margin-top: 10px;
+}
+
+/* START 버튼이 아래 크레딧 영역을 침범하지 않도록 여백 확보 */
+.start-btn,
+#start-btn,
+.btn-start {
+  flex-shrink: 0;
+  margin-top: 10px;
+  margin-bottom: 14px;
+}
+
+/* 하단 크레딧(CRAFTED BY J.M.K · v4.3.3) 영역 보호 */
+.credit-text,
+.credits,
+.home-footer,
+.footer-credit {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+  margin-top: 4px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  line-height: 1.3;
 }
 
 .primary-btn .cta-icon {

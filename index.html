@@ -19,10 +19,10 @@
       <p class="tap-prompt">TAP TO START</p>
     </div>
 
-    <!-- 1. Home / Select Screen -->
+     <!-- 1. Home / Select Screen -->
     <div id="start-screen" class="overlay home-overlay hidden">
-      <div id="dev-note" class="dev-note modern-panel" aria-label="Developer note">
-        <p class="dev-note-title">DEV NOTE</p>
+      <div id="dev-note" class="dev-note modern-panel is-collapsed" aria-label="Developer note">
+        <p class="dev-note-title">DEV NOTE <span class="dev-note-arrow" aria-hidden="true">▼</span></p>
         <ul class="dev-note-list">
           <li>보스전(STG 6)도입완료.</li>
           <li>기사/공주 캐릭터 디자인, 모션 업데이트 완료.</li>
@@ -34,55 +34,57 @@
       </div>
 
       <div class="home-main">
-        <div class="home-header">
-          <h1 class="game-title">MATH HERO</h1>
-          <p class="game-subtitle">- THE QUEST -</p>
-        </div>
-
-        <div class="select-group modern-panel">
-          <p class="select-label">HERO</p>
-          <div class="btn-row" id="hero-select">
-            <button type="button" class="choice-btn active" data-hero="knight">
-              <canvas class="hero-preview-canvas" data-hero-preview="knight" width="96" height="96"></canvas>
-              <span class="btn-sub">KNIGHT</span>
-            </button>
-            <button type="button" class="choice-btn" data-hero="princess">
-              <canvas class="hero-preview-canvas" data-hero-preview="princess" width="96" height="96"></canvas>
-              <span class="btn-sub">PRINCESS</span>
-            </button>
+        <div class="home-center-group">
+          <div class="home-header">
+            <h1 class="game-title">MATH HERO</h1>
+            <p class="game-subtitle">- THE QUEST -</p>
           </div>
-        </div>
 
-        <div class="select-group modern-panel">
-          <p class="select-label">MODE</p>
-          <div class="btn-grid" id="level-select">
-            <button type="button" class="choice-btn active" data-level="1">
-              <span class="btn-icon math-sym">+</span>
-              <span class="btn-sub">ADD</span>
-            </button>
-            <button type="button" class="choice-btn" data-level="2">
-              <span class="btn-icon math-sym">−</span>
-              <span class="btn-sub">SUB</span>
-            </button>
-            <button type="button" class="choice-btn" data-level="3">
-              <span class="btn-icon math-sym">×</span>
-              <span class="btn-sub">MUL</span>
-            </button>
-            <button type="button" class="choice-btn" data-level="4">
-              <span class="btn-icon math-sym">÷</span>
-              <span class="btn-sub">DIV</span>
-            </button>
+          <div class="select-group modern-panel">
+            <p class="select-label">HERO</p>
+            <div class="btn-row" id="hero-select">
+              <button type="button" class="choice-btn active" data-hero="knight">
+                <canvas class="hero-preview-canvas" data-hero-preview="knight" width="96" height="96"></canvas>
+                <span class="btn-sub">KNIGHT</span>
+              </button>
+              <button type="button" class="choice-btn" data-hero="princess">
+                <canvas class="hero-preview-canvas" data-hero-preview="princess" width="96" height="96"></canvas>
+                <span class="btn-sub">PRINCESS</span>
+              </button>
+            </div>
           </div>
-          <div class="mode-divider" aria-hidden="true"></div>
+
+          <div class="select-group modern-panel">
+            <p class="select-label">MODE</p>
+            <div class="btn-grid" id="level-select">
+              <button type="button" class="choice-btn active" data-level="1">
+                <span class="btn-icon math-sym">+</span>
+                <span class="btn-sub">ADD</span>
+              </button>
+              <button type="button" class="choice-btn" data-level="2">
+                <span class="btn-icon math-sym">−</span>
+                <span class="btn-sub">SUB</span>
+              </button>
+              <button type="button" class="choice-btn" data-level="3">
+                <span class="btn-icon math-sym">×</span>
+                <span class="btn-sub">MUL</span>
+              </button>
+              <button type="button" class="choice-btn" data-level="4">
+                <span class="btn-icon math-sym">÷</span>
+                <span class="btn-sub">DIV</span>
+              </button>
+            </div>
+            <div class="mode-divider" aria-hidden="true"></div>
             <button type="button" id="gugudan-mode-btn" class="choice-btn gugudan-wide-btn">
-                <span class="btn-icon gugudan-sym">1×1 → 9×9</span>
-                <span class="btn-sub">TRAINING</span>
+              <span class="btn-icon gugudan-sym">1×1 → 9×9</span>
+              <span class="btn-sub">TRAINING</span>
             </button>
-        </div>
+          </div>
 
-        <div class="extra-menu-row">
-          <button type="button" id="records-btn" class="sub-action-btn">⏱ RECORDS</button>
-          <button type="button" id="quest-btn" class="sub-action-btn">📜 QUEST</button>
+          <div class="extra-menu-row">
+            <button type="button" id="records-btn" class="sub-action-btn">⏱ RECORDS</button>
+            <button type="button" id="quest-btn" class="sub-action-btn">📜 QUEST</button>
+          </div>
         </div>
 
         <button type="button" id="start-btn" class="primary-btn home-start-btn">
@@ -344,7 +346,7 @@
     <div id="pause-dim-backdrop" class="hidden" aria-hidden="true"></div>
 
     <div id="pause-overlay" class="hidden">PAUSED</div>
-    <div id="game-footer-credit">CRAFTED BY J.M.K · v4.3.0</div>
+    <div id="game-footer-credit">CRAFTED BY J.M.K · v4.3.3</div>
   </div>
 
  <!-- O / X 확인 팝업 -->
