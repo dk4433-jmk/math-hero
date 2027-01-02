@@ -35,8 +35,9 @@ button, .choice-btn, .key-btn {
   position: relative;
   width: 100%;
   max-width: min(430px, 100vw);
-  height: 100dvh;
-  max-height: 960px;
+  height: auto;
+  aspect-ratio: 9 / 19.5;
+  max-height: calc(100dvh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   background: linear-gradient(180deg, #111827 0%, #0b101b 100%);
   color: #f8fafc;
   display: flex;
@@ -46,7 +47,7 @@ button, .choice-btn, .key-btn {
   border: 1px solid rgba(148, 163, 184, 0.22);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
   padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
 }
 
 @media (display-mode: standalone) {
@@ -300,7 +301,7 @@ button, .choice-btn, .key-btn {
   align-items: center;
   justify-content: flex-start;
   padding-top: calc(10px + env(safe-area-inset-top, 0px));
-  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   gap: 0;
 }
 
@@ -1964,8 +1965,8 @@ button, .choice-btn, .key-btn {
     --question-row-h: 17px;
     --meta-list-gap: 5px;
     --control-gap: 6px;
-   }
   }
+
   .game-title {
     font-size: 26px;
   }
@@ -2009,6 +2010,7 @@ button, .choice-btn, .key-btn {
   #keypad {
     gap: 5px;
   }
+}
 
  .out-of-top10-rank-title {
   text-align: center;
