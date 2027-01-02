@@ -26,8 +26,8 @@ button, .choice-btn, .key-btn {
 }
 
 #app {
-  --top-safe-pad: clamp(18px, 2dvh, 28px);
-  --battle-stage-h: clamp(128px, 17.5dvh, 176px);
+  --top-safe-pad: clamp(16px, 2svh, 26px);
+  --battle-stage-h: clamp(120px, 17svh, 168px);
   --question-row-h: 19px;
   --meta-list-gap: 7px;
   --control-gap: 8px;
@@ -35,9 +35,8 @@ button, .choice-btn, .key-btn {
   position: relative;
   width: 100%;
   max-width: min(430px, 100vw);
-  height: auto;
-  aspect-ratio: 9 / 19.5;
-  max-height: calc(100dvh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  height: min(calc(100svh - 12px), 860px);
+  max-height: calc(100svh - 12px);
   background: linear-gradient(180deg, #111827 0%, #0b101b 100%);
   color: #f8fafc;
   display: flex;
@@ -47,7 +46,7 @@ button, .choice-btn, .key-btn {
   border: 1px solid rgba(148, 163, 184, 0.22);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
   padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 10px);
 }
 
 @media (display-mode: standalone) {
@@ -1846,7 +1845,7 @@ button, .choice-btn, .key-btn {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(2px + env(safe-area-inset-bottom, 0px));
+  bottom: max(4px, env(safe-area-inset-bottom, 0px));
   height: var(--credit-h);
   line-height: var(--credit-h);
   text-align: center;
